@@ -1,14 +1,23 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.api.health import router as health_router
+from app.core.config import get_settings
+from app.core.logging import setup_logging
 from app.db.session import engine
+
+settings = get_settings()
+setup_logging(settings.log_level)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.info("application starting (log_level=%s)", settings.log_level)
     yield
+    logger.info("application shutting down")
     await engine.dispose()
 
 

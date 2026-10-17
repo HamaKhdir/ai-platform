@@ -1,8 +1,12 @@
+import logging
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db.session import SessionLocal
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["health"])
 
@@ -18,7 +22,9 @@ async def readyz():
         async with SessionLocal() as session:
             await session.execute(text("SELECT 1"))
     except Exception:
-        # وردەکاری هەڵەکە ناگەڕێنینەوە بۆ دەرەوە (سکیوریتی)
+        # وردەکاری هەڵەکە تەنها لە لۆگی ناوخۆدا دەنووسرێت
+        logger.exception("readiness check failed: database unreachable")
+        # لە وەڵامی دەرەوەدا هیچ وردەکارییەک ناگەڕێتەوە (سکیوریتی)
         return JSONResponse(
             status_code=503,
             content={"status": "unavailable", "database": "down"},
