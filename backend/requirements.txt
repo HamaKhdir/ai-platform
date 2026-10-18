@@ -5,3 +5,4 @@ sqlalchemy[asyncio]>=2.0,<3
 asyncpg>=0.29,<1
 alembic>=1.13,<2
 pgvector>=0.3,<1
+uuid-utils>=0.9,<1
