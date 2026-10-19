@@ -56,3 +56,28 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build backend image
+        run: docker build -t ai-platform-backend:ci backend
+
+      - name: Image runs as non-root
+        run: |
+          uid=$(docker run --rm --entrypoint id ai-platform-backend:ci -u)
+          echo "uid=$uid"
+          test "$uid" = "10001"
+
+      - name: Image has no tests, dev tools or secrets
+        run: |
+          out=$(docker run --rm --entrypoint sh ai-platform-backend:ci -c 'find / -xdev \( -name ".env" -o -name ".env.*" -o -name "pytest.ini" -o -name "requirements-dev.txt" -o -name "tests" -o -name ".git" -o -name "alembic.ini" \) -not -path "/opt/venv/*" -not -path "/proc/*" 2>/dev/null; true')
+          echo "found: [$out]"
+          test "$out" = "/app/alembic.ini"
+          if docker run --rm --entrypoint python ai-platform-backend:ci -c "import pytest" 2>/dev/null; then
+            echo "pytest is installed in the image"
+            exit 1
+          fi
