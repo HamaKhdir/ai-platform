@@ -1,0 +1,22 @@
+# secret ەکان
+.env
+.env.*
+
+# ژینگەی ناوخۆیی و cache
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# تێست و ئامرازی گەشەپێدان: لە production دا نابن
+tests/
+requirements-dev.txt
+pytest.ini
+
+# Git و دۆکیومێنت
+.git/
+*.md
+Dockerfile
+.dockerignore
