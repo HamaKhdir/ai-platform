@@ -14,11 +14,27 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-not-a-real-password
+          POSTGRES_DB: ai_platform_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ai_platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # نرخی ساختە: تێستی /healthz پەیوەندی بە داتابەیسەوە ناکات
+      # نرخی ساختە بۆ داتابەیسی کاتیی CI، نەک secret ی ڕاستەقینە
       POSTGRES_USER: ci
       POSTGRES_PASSWORD: ci-not-a-real-password
-      POSTGRES_DB: ci
+      POSTGRES_DB: ai_platform_test
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
     steps:
       - uses: actions/checkout@v6
 
@@ -30,6 +46,9 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+
+      - name: Apply migrations
+        run: alembic upgrade head
 
       - name: Run tests
         run: pytest -v
