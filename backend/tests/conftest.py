@@ -39,7 +39,7 @@ async def _truncate_tenants(engine: AsyncEngine) -> None:
                 "its name must end with '_test'",
                 returncode=2,
             )
-        await conn.execute(text("TRUNCATE tenants"))
+        await conn.execute(text("TRUNCATE users, tenants"))
 
 
 @pytest_asyncio.fixture
