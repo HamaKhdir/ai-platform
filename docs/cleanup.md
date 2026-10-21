@@ -49,3 +49,26 @@
 
 - `UPDATE` ی ڕاستەوخۆی SQL (بێ ORM) `updated_at` نانوێ دەکاتەوە، چونکە `onupdate` تەنها لە SQLAlchemy دایە.
 - نازانرێت `alembic check` گۆڕینی `server_default` دەدۆزێتەوە (`compare_server_default` چالاک نەکراوە).
+
+## ٧. ڕۆڵەکانی داتابەیس و RLS
+
+- **`app`:** ڕۆڵی ئەدمین. superuser و خاوەنی خشتەکانە، بۆیە RLS تێدەپەڕێنێت. تەنها بۆ migration ەکان و کاری ئەدمین بەکاردێت.
+- **`app_runtime`:** ڕۆڵی باکئێندی ئاسایی. non-superuser، بێ `BYPASSRLS`. تەنها `SELECT` ی `tenants` و `SELECT, INSERT, UPDATE, DELETE` ی `users` ی هەیە.
+- **سیاسەتی `tenant_isolation` لەسەر `users`:** `USING` و `WITH CHECK` هەردووکیان `tenant_id = CAST(NULLIF(current_setting('app.current_tenant', true), '') AS uuid)`. ئەگەر `app.current_tenant` دانەنرابێت، هیچ ڕیزێک نابینرێت (fail-closed).
+- **`app.current_tenant`:** دەبێت لە هەر transaction ێکدا بنووسرێت بە `SELECT set_config('app.current_tenant', :tenant, true)`. `true` واتە تەنها بۆ ئەو transaction ە. **ئەمە هێشتا لە کۆدی ئەپدا نییە.**
+- `tenants` بێ RLS ە، چونکە tenant دەبێت بدۆزرێتەوە (بە `slug`) پێش ئەوەی `app.current_tenant` دابنرێت.
+
+## ٨. ئەوەی لە تێستەکاندا دەبێت بزانیت
+
+- تێستەکانی RLS بە `SET LOCAL ROLE app_runtime` کار دەکەن، نەک پەیوەندیی ڕاستەقینە. بەم شێوەیە لە CI یش، کە `app_runtime` تێیدا `NOLOGIN` ە، کار دەکەن.
+- **ناوی ڕۆڵی superuser هاردکۆد مەکە.** لەسەر ماکەکە `app` ە و لە CI `ci` ە. تێستەکان ناوەکە بە `SELECT session_user` دەخوێننەوە.
+- **`NULLIF` بەڕاستی پێویستە.** دوای transaction ێکی `set_config(..., true)` لەسەر هەمان connection، `current_setting` ڕستەی بەتاڵ (`''`) دەگەڕێنێتەوە، نەک `NULL`. بێ `NULLIF`، `CAST('' AS uuid)` هەڵە دەدات. `test_empty_setting_on_same_connection_sees_nothing` ئەمە دەپارێزێت.
+- **تێستی `WITH CHECK` ناتوانێت جیاوازی بدۆزێتەوە.** لە Postgres دا ئەگەر سیاسەتێک تەنها `USING` ی هەبێت، `USING` بۆ `INSERT` یش وەک `WITH CHECK` بەکاردێت. بۆیە لابردنی `WITH CHECK` هیچ تێستێک ناشکێنێت. `WITH CHECK` لە سیاسەتەکەدا ڕوونکەرەوەیە.
+- `ON DELETE CASCADE` لەگەڵ `FORCE ROW LEVEL SECURITY` کار دەکات (تاقیکراوەتەوە).
+
+## ٩. بۆ production (RLS)
+
+- **سڕینەوەی tenant تەنها بە ئەدمین.** `app_runtime` هیچ مافی `INSERT`/`UPDATE`/`DELETE` ی `tenants` ی نییە.
+- migration ی RLS ڕۆڵی `app_runtime` دروست دەکات بە `NOLOGIN` ئەگەر نەبێت. `LOGIN` و پاسوۆرد لە دەرەوەی migration بەڕێوە دەبرێن (پاسوۆرد نابێت لە Git دا بێت).
+- **ڕۆڵ دروستکردن لەناو migration پێویستی بە `CREATEROLE` هەیە.** لەسەر ماکەکە و CI ئەمە کار دەکات چونکە ڕۆڵی migration superuser ە. لە production دا ئەگەر ڕۆڵی migration superuser نەبێت، دەبێت `app_runtime` پێشتر دروست بکرێت.
+- ڕۆڵی `app_runtime` ناتوانێت `CREATE` بکات لەناو `public` (پشکنراوە).
