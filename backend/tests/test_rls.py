@@ -47,6 +47,10 @@ async def test_set_role_drops_superuser_and_rls_applies(db_session):
     ).scalar_one()
     assert as_admin == 1
 
+    original = (
+        await db_session.execute(text("SELECT CAST(session_user AS text)"))
+    ).scalar_one()
+
     await db_session.execute(text("SET LOCAL ROLE app_runtime"))
 
     row = (
@@ -59,7 +63,7 @@ async def test_set_role_drops_superuser_and_rls_applies(db_session):
         )
     ).one()
     assert row[0] == "app_runtime"
-    assert row[1] == "app"
+    assert row[1] == original
     assert row[2] is False
     assert row[3] is False
 
@@ -91,13 +95,18 @@ async def test_setting_does_not_leak_after_commit(db_session):
     t1, _ = await _seed(db_session)
     await db_session.commit()
 
+    original = (
+        await db_session.execute(text("SELECT CAST(session_user AS text)"))
+    ).scalar_one()
+    await db_session.commit()
+
     await _as_runtime(db_session, t1.id)
     assert await _count(db_session) == 1
     await db_session.commit()
 
     # transaction ێکی نوێ: ڕۆڵ و گۆڕاوەکە نابێت بمێنن
     current = (await db_session.execute(text("SELECT CAST(current_user AS text)"))).scalar_one()
-    assert current == "app"
+    assert current == original
     setting = (
         await db_session.execute(text("SELECT current_setting('app.current_tenant', true)"))
     ).scalar_one()
