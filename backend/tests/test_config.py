@@ -7,6 +7,7 @@ BASE = dict(
     postgres_user="u",
     postgres_password="not-a-real-password",
     postgres_db="d",
+    app_runtime_password="not-a-real-runtime-password",
 )
 
 
@@ -26,3 +27,16 @@ def test_settings_accept_jwt_secret_and_hide_it(monkeypatch):
     assert isinstance(s.jwt_secret, SecretStr)
     assert "not-a-real-jwt-secret-for-tests" not in repr(s)
     assert s.jwt_secret.get_secret_value() == "not-a-real-jwt-secret-for-tests"
+
+
+def test_settings_require_app_runtime_password(monkeypatch):
+    monkeypatch.delenv("APP_RUNTIME_PASSWORD", raising=False)
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(
+            _env_file=None,
+            jwt_secret="not-a-real-jwt-secret-for-tests",
+            **{k: v for k, v in BASE.items() if k != "app_runtime_password"},
+        )
+
+    fields = {e["loc"][0] for e in exc_info.value.errors()}
+    assert fields == {"app_runtime_password"}

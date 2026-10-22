@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
+    app_runtime_user: str = "app_runtime"
+    app_runtime_password: SecretStr
+
     jwt_secret: SecretStr
 
     @property
