@@ -30,6 +30,21 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
 
     @property
+    def runtime_database_url(self) -> URL:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.app_runtime_user,
+            password=self.app_runtime_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+    @property
+    def admin_database_url(self) -> URL:
+        return self.database_url
+
+    @property
     def database_url(self) -> URL:
         return URL.create(
             drivername="postgresql+asyncpg",
