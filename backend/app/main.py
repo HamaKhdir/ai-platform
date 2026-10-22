@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from redis.asyncio import Redis
 
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
@@ -18,8 +19,17 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("application starting (log_level=%s)", settings.log_level)
+    app.state.redis = Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        password=settings.redis_password.get_secret_value(),
+        db=settings.redis_db,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+    )
     yield
     logger.info("application shutting down")
+    await app.state.redis.aclose()
     await engine.dispose()
 
 

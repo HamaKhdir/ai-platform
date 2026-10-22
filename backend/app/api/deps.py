@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import AsyncIterator
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -48,29 +48,7 @@ def get_current_user_id(
     return user_id
 
 
-_redis_client = None
-
-
-def get_redis():
-    global _redis_client
-    if _redis_client is None:
-        from redis.asyncio import Redis
-
-        from app.core.config import get_settings
-
-        st = get_settings()
-        _redis_client = Redis(
-            host=st.redis_host,
-            port=st.redis_port,
-            password=st.redis_password.get_secret_value(),
-            db=st.redis_db,
-            socket_connect_timeout=2,
-            socket_timeout=2,
-        )
-    return _redis_client
-
-
-def get_limiter():
+def get_limiter(request: Request):
     from app.core.rate_limit import LoginLimiter
 
-    return LoginLimiter(get_redis())
+    return LoginLimiter(request.app.state.redis)
