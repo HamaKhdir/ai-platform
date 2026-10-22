@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.deps import get_session_factory
+from app.api.deps import get_limiter, get_session_factory
+from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -56,22 +57,45 @@ async def _find_user(session: AsyncSession, slug: str, email: str):
 @router.post("/login", response_model=TokenResponse)
 async def login(
     body: LoginRequest,
+    request: Request,
     factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
+    limiter=Depends(get_limiter),
 ) -> TokenResponse:
     email = body.email.strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    try:
+        await limiter.check(body.slug, email, ip)
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many attempts",
+            headers={"Retry-After": str(exc.retry_after)},
+        )
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+
+    token = None
     async with factory() as session:
         async with session.begin():
             tenant_id, row = await _find_user(session, body.slug, email)
 
             stored = row.password_hash if row is not None else _DUMMY_HASH
             ok = verify_password(stored, body.password)
-            if row is None or not ok or not row.is_active:
-                raise _invalid()
+            if row is not None and ok and row.is_active:
+                if needs_rehash(row.password_hash):
+                    await session.execute(
+                        text("UPDATE users SET password_hash = :h WHERE id = :i"),
+                        {"h": hash_password(body.password), "i": row.id},
+                    )
+                token = create_access_token(row.id, tenant_id)
 
-            if needs_rehash(row.password_hash):
-                await session.execute(
-                    text("UPDATE users SET password_hash = :h WHERE id = :i"),
-                    {"h": hash_password(body.password), "i": row.id},
-                )
-
-            return TokenResponse(access_token=create_access_token(row.id, tenant_id))
+    try:
+        if token is None:
+            await limiter.record_failure(body.slug, email, ip)
+        else:
+            await limiter.reset(body.slug, email)
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+    if token is None:
+        raise _invalid()
+    return TokenResponse(access_token=token)

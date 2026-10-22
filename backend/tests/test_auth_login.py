@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session
 
 from app.api.auth import router
-from app.api.deps import get_session_factory
+from app.api.deps import get_limiter, get_session_factory
+from app.core.rate_limit import LoginLimiter
 from app.core.security import decode_access_token, hash_password
 from app.models import Tenant, User
 
@@ -16,7 +17,7 @@ PW = "not-a-real-password"
 
 
 @pytest_asyncio.fixture
-async def client(db_engine):
+async def client(db_engine, redis_client):
     maker = async_sessionmaker(
         db_engine, expire_on_commit=False, info={"as_runtime": True}
     )
@@ -29,6 +30,7 @@ async def client(db_engine):
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_session_factory] = lambda: maker
+    app.dependency_overrides[get_limiter] = lambda: LoginLimiter(redis_client)
     try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://t"
@@ -115,3 +117,81 @@ async def test_weak_hash_is_rehashed_on_login(client, db_session):
     ).scalar_one()
     assert new != weak
     assert (await client.post("/auth/login", json=_body())).status_code == 200
+
+
+# ---- rate limiting ----
+from redis.asyncio import Redis  # noqa: E402
+
+from app.core.rate_limit import PAIR_LIMIT  # noqa: E402
+
+
+async def _bad(client, n, **kw):
+    codes = []
+    for _ in range(n):
+        codes.append((await client.post("/auth/login", json=_body(password="wrong", **kw))).status_code)
+    return codes
+
+
+async def test_sixth_attempt_is_429_with_retry_after(client, db_session):
+    await _seed(db_session)
+    assert await _bad(client, PAIR_LIMIT) == [401] * PAIR_LIMIT
+    r = await client.post("/auth/login", json=_body(password="wrong"))
+    assert r.status_code == 429
+    assert 0 < int(r.headers["Retry-After"]) <= 900
+
+
+async def test_blocked_even_with_correct_password(client, db_session):
+    await _seed(db_session)
+    await _bad(client, PAIR_LIMIT)
+    assert (await client.post("/auth/login", json=_body())).status_code == 429
+
+
+async def test_success_resets_pair_counter(client, db_session):
+    await _seed(db_session)
+    await _bad(client, PAIR_LIMIT - 1)
+    assert (await client.post("/auth/login", json=_body())).status_code == 200
+    assert await _bad(client, PAIR_LIMIT - 1) == [401] * (PAIR_LIMIT - 1)
+
+
+async def test_other_account_not_blocked(client, db_session):
+    await _seed(db_session)
+    await _bad(client, PAIR_LIMIT)
+    r = await client.post("/auth/login", json=_body(slug="two", email="b@x.com"))
+    assert r.status_code == 200
+
+
+async def test_redis_down_is_503(client, db_session):
+    from app.api.deps import get_limiter
+    from app.core.rate_limit import LoginLimiter
+
+    await _seed(db_session)
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    client._transport.app.dependency_overrides[get_limiter] = lambda: LoginLimiter(dead)
+    r = await client.post("/auth/login", json=_body())
+    assert r.status_code == 503
+    await dead.aclose()
+
+
+async def test_success_does_not_count_as_failure(client, db_session, redis_client):
+    await _seed(db_session)
+    assert (await client.post("/auth/login", json=_body())).status_code == 200
+    keys = [k async for k in redis_client.scan_iter("rl:login:*")]
+    assert all(b"ip:" in k for k in keys)
+
+
+async def test_redis_down_blocks_before_password_check(client, db_session, monkeypatch):
+    from app.api import auth as auth_module
+    from app.api.deps import get_limiter
+    from app.core.rate_limit import LoginLimiter
+
+    await _seed(db_session)
+    called = []
+    monkeypatch.setattr(
+        auth_module, "verify_password", lambda *a, **k: called.append(1) or True
+    )
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    client._transport.app.dependency_overrides[get_limiter] = lambda: LoginLimiter(dead)
+    r = await client.post("/auth/login", json=_body())
+    assert r.status_code == 503
+    assert called == []
+    await dead.aclose()

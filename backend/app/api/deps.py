@@ -46,3 +46,31 @@ def get_current_user_id(
     except TokenError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
     return user_id
+
+
+_redis_client = None
+
+
+def get_redis():
+    global _redis_client
+    if _redis_client is None:
+        from redis.asyncio import Redis
+
+        from app.core.config import get_settings
+
+        st = get_settings()
+        _redis_client = Redis(
+            host=st.redis_host,
+            port=st.redis_port,
+            password=st.redis_password.get_secret_value(),
+            db=st.redis_db,
+            socket_connect_timeout=2,
+            socket_timeout=2,
+        )
+    return _redis_client
+
+
+def get_limiter():
+    from app.core.rate_limit import LoginLimiter
+
+    return LoginLimiter(get_redis())
