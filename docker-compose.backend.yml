@@ -15,5 +15,6 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       JWT_SECRET: ${JWT_SECRET}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD}
     ports:
       - "127.0.0.1:8001:8000"
