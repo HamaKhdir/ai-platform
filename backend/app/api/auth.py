@@ -1,0 +1,77 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.api.deps import get_session_factory
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    needs_rehash,
+    verify_password,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+# dummy hash so timing is similar when the user does not exist
+_DUMMY_HASH = hash_password("not-a-real-password-for-timing")
+
+
+class LoginRequest(BaseModel):
+    slug: str
+    email: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+def _invalid() -> HTTPException:
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+
+
+async def _find_user(session: AsyncSession, slug: str, email: str):
+    tenant_id = (
+        await session.execute(
+            text("SELECT id FROM tenants WHERE slug = :s"), {"s": slug}
+        )
+    ).scalar_one_or_none()
+    if tenant_id is None:
+        return None, None
+    await session.execute(
+        text("SELECT set_config('app.current_tenant', :t, true)"),
+        {"t": str(tenant_id)},
+    )
+    row = (
+        await session.execute(
+            text("SELECT id, password_hash, is_active FROM users WHERE email = :e"),
+            {"e": email},
+        )
+    ).one_or_none()
+    return tenant_id, row
+
+
+@router.post("/login", response_model=TokenResponse)
+async def login(
+    body: LoginRequest,
+    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
+) -> TokenResponse:
+    email = body.email.strip().lower()
+    async with factory() as session:
+        async with session.begin():
+            tenant_id, row = await _find_user(session, body.slug, email)
+
+            stored = row.password_hash if row is not None else _DUMMY_HASH
+            ok = verify_password(stored, body.password)
+            if row is None or not ok or not row.is_active:
+                raise _invalid()
+
+            if needs_rehash(row.password_hash):
+                await session.execute(
+                    text("UPDATE users SET password_hash = :h WHERE id = :i"),
+                    {"h": hash_password(body.password), "i": row.id},
+                )
+
+            return TokenResponse(access_token=create_access_token(row.id, tenant_id))
