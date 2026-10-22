@@ -89,3 +89,25 @@ async def test_later_failures_do_not_extend_the_window(redis_client):
     await redis_client.expire(key, 300)
     await _fail(lim, 1)
     assert 0 < await redis_client.ttl(key) <= 300
+
+
+async def test_successes_do_not_fill_ip_limit(redis_client):
+    lim = LoginLimiter(redis_client)
+    for i in range(IP_LIMIT + 10):
+        email = f"u{i}@x.com"
+        await lim.reserve("one", email, "3.3.3.3")
+        await lim.release_success("one", email, "3.3.3.3")
+
+
+async def test_failures_still_fill_ip_limit_via_reserve(redis_client):
+    lim = LoginLimiter(redis_client)
+    with pytest.raises(RateLimited):
+        for i in range(IP_LIMIT + 1):
+            await lim.reserve("one", f"u{i}@x.com", "4.4.4.4")
+
+
+async def test_release_never_goes_below_zero(redis_client):
+    lim = LoginLimiter(redis_client)
+    await lim.release_success("one", "a@x.com", "5.5.5.5")
+    await lim.release_success("one", "a@x.com", "5.5.5.5")
+    assert int(await redis_client.get("rl:login:ip:5.5.5.5") or 0) >= 0
