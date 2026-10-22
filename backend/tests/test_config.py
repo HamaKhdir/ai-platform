@@ -1,0 +1,28 @@
+import pytest
+from pydantic import SecretStr, ValidationError
+
+from app.core.config import Settings
+
+BASE = dict(
+    postgres_user="u",
+    postgres_password="not-a-real-password",
+    postgres_db="d",
+)
+
+
+def test_settings_require_jwt_secret(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None, **BASE)
+
+    fields = {e["loc"][0] for e in exc_info.value.errors()}
+    assert fields == {"jwt_secret"}
+
+
+def test_settings_accept_jwt_secret_and_hide_it(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    s = Settings(_env_file=None, jwt_secret="not-a-real-jwt-secret-for-tests", **BASE)
+
+    assert isinstance(s.jwt_secret, SecretStr)
+    assert "not-a-real-jwt-secret-for-tests" not in repr(s)
+    assert s.jwt_secret.get_secret_value() == "not-a-real-jwt-secret-for-tests"

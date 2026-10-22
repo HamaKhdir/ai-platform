@@ -42,3 +42,91 @@ def test_hash_with_weaker_parameters_needs_rehash():
     assert needs_rehash(weak) is True
     # پاسوۆردەکە هێشتا بە hash ی لاواز دەپشکنرێت (پێش گۆڕینی)
     assert verify_password(weak, PW) is True
+
+
+# ---- JWT ----
+import uuid
+from datetime import timedelta
+
+import jwt as pyjwt
+import pytest
+
+from app.core.config import get_settings
+from app.core.security import (
+    TokenError,
+    create_access_token,
+    decode_access_token,
+)
+
+UID = uuid.uuid4()
+TID = uuid.uuid4()
+
+
+def _secret() -> str:
+    return get_settings().jwt_secret.get_secret_value()
+
+
+def test_token_roundtrip_returns_user_and_tenant():
+    token = create_access_token(UID, TID)
+    assert decode_access_token(token) == (UID, TID)
+
+
+def test_expired_token_is_rejected():
+    token = create_access_token(UID, TID, expires_in=timedelta(seconds=-10))
+    with pytest.raises(TokenError):
+        decode_access_token(token)
+
+
+def test_tampered_token_is_rejected():
+    token = create_access_token(UID, TID)
+    head, payload, sig = token.split(".")
+    bad = f"{head}.{payload}.{'A' * len(sig)}"
+    with pytest.raises(TokenError):
+        decode_access_token(bad)
+
+
+def test_token_signed_with_other_secret_is_rejected():
+    forged = pyjwt.encode(
+        {"sub": str(UID), "tid": str(TID), "iat": 1, "exp": 9999999999, "jti": "x"},
+        "some-other-secret-that-is-long-enough-0000000000",
+        algorithm="HS256",
+    )
+    with pytest.raises(TokenError):
+        decode_access_token(forged)
+
+
+def test_alg_none_token_is_rejected():
+    unsigned = pyjwt.encode(
+        {"sub": str(UID), "tid": str(TID), "iat": 1, "exp": 9999999999, "jti": "x"},
+        key=None,
+        algorithm="none",
+    )
+    with pytest.raises(TokenError):
+        decode_access_token(unsigned)
+
+
+@pytest.mark.parametrize("missing", ["sub", "tid", "exp", "iat", "jti"])
+def test_token_missing_a_claim_is_rejected(missing):
+    claims = {
+        "sub": str(UID), "tid": str(TID),
+        "iat": 1, "exp": 9999999999, "jti": "x",
+    }
+    del claims[missing]
+    token = pyjwt.encode(claims, _secret(), algorithm="HS256")
+    with pytest.raises(TokenError):
+        decode_access_token(token)
+
+
+def test_non_uuid_subject_is_rejected():
+    token = pyjwt.encode(
+        {"sub": "not-a-uuid", "tid": str(TID), "iat": 1, "exp": 9999999999, "jti": "x"},
+        _secret(),
+        algorithm="HS256",
+    )
+    with pytest.raises(TokenError):
+        decode_access_token(token)
+
+
+def test_garbage_is_rejected():
+    with pytest.raises(TokenError):
+        decode_access_token("not-a-token")
