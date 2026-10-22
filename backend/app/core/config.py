@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
+    jwt_secret: SecretStr
+
     @property
     def database_url(self) -> URL:
         return URL.create(

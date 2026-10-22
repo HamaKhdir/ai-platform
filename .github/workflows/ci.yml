@@ -36,6 +36,8 @@ jobs:
       POSTGRES_DB: ai_platform_test
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
+      # نرخی ساختە بۆ CI: هیچ token ی ڕاستەقینە لێرە دروست ناکرێت
+      JWT_SECRET: ci-not-a-real-jwt-secret-0000000000000000000000000000
     steps:
       - uses: actions/checkout@v6
 
