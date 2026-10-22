@@ -64,7 +64,7 @@ async def login(
     email = body.email.strip().lower()
     ip = request.client.host if request.client else "unknown"
     try:
-        await limiter.check(body.slug, email, ip)
+        await limiter.reserve(body.slug, email, ip)
     except RateLimited as exc:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -90,10 +90,8 @@ async def login(
                 token = create_access_token(row.id, tenant_id)
 
     try:
-        if token is None:
-            await limiter.record_failure(body.slug, email, ip)
-        else:
-            await limiter.reset(body.slug, email)
+        if token is not None:
+            await limiter.release_success(body.slug, email, ip)
     except LimiterUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
     if token is None:

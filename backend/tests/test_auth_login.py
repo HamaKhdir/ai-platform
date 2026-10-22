@@ -195,3 +195,26 @@ async def test_redis_down_blocks_before_password_check(client, db_session, monke
     assert r.status_code == 503
     assert called == []
     await dead.aclose()
+
+
+async def test_concurrent_attempts_are_capped(client, db_session, monkeypatch):
+    import asyncio
+
+    from app.api import auth as auth_module
+
+    await _seed(db_session)
+    calls = []
+    real = auth_module.verify_password
+
+    def counting(*a, **k):
+        calls.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(auth_module, "verify_password", counting)
+    rs = await asyncio.gather(
+        *[client.post("/auth/login", json=_body(password="wrong")) for _ in range(30)]
+    )
+    codes = [r.status_code for r in rs]
+    assert codes.count(401) <= PAIR_LIMIT
+    assert codes.count(429) >= 30 - PAIR_LIMIT
+    assert len(calls) <= PAIR_LIMIT
