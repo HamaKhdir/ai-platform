@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     app_runtime_user: str = "app_runtime"
     app_runtime_password: SecretStr
 
+    redis_host: str = "localhost"
+    redis_port: int = 6380
+    redis_password: SecretStr
+
     jwt_secret: SecretStr
 
     @property

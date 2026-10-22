@@ -8,6 +8,7 @@ BASE = dict(
     postgres_password="not-a-real-password",
     postgres_db="d",
     app_runtime_password="not-a-real-runtime-password",
+    redis_password="not-a-real-redis-password",
 )
 
 
@@ -40,3 +41,16 @@ def test_settings_require_app_runtime_password(monkeypatch):
 
     fields = {e["loc"][0] for e in exc_info.value.errors()}
     assert fields == {"app_runtime_password"}
+
+
+def test_settings_require_redis_password(monkeypatch):
+    monkeypatch.delenv("REDIS_PASSWORD", raising=False)
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(
+            _env_file=None,
+            jwt_secret="not-a-real-jwt-secret-for-tests",
+            **{k: v for k, v in BASE.items() if k != "redis_password"},
+        )
+
+    fields = {e["loc"][0] for e in exc_info.value.errors()}
+    assert fields == {"redis_password"}

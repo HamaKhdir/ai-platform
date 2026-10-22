@@ -29,6 +29,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       # نرخی ساختە بۆ داتابەیسی کاتیی CI، نەک secret ی ڕاستەقینە
       POSTGRES_USER: ci
@@ -39,6 +48,9 @@ jobs:
       # نرخی ساختە بۆ CI: هیچ token ی ڕاستەقینە لێرە دروست ناکرێت
       JWT_SECRET: ci-not-a-real-jwt-secret-0000000000000000000000000000
       APP_RUNTIME_PASSWORD: ci-not-a-real-runtime-password
+      REDIS_PASSWORD: ci-not-a-real-redis-password
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
     steps:
       - uses: actions/checkout@v6
 
