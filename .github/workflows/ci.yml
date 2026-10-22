@@ -29,15 +29,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       # نرخی ساختە بۆ داتابەیسی کاتیی CI، نەک secret ی ڕاستەقینە
       POSTGRES_USER: ci
@@ -68,6 +59,18 @@ jobs:
 
       - name: Check models match migrations
         run: alembic check
+
+      - name: Start redis with password
+        run: |
+          docker run -d --name ci-redis -p 6379:6379 redis:7-alpine \
+            redis-server --requirepass "$REDIS_PASSWORD"
+          for i in $(seq 1 20); do
+            if docker exec -e REDISCLI_AUTH="$REDIS_PASSWORD" ci-redis redis-cli ping | grep -q PONG; then
+              echo "redis ready"; exit 0
+            fi
+            sleep 1
+          done
+          echo "redis did not become ready"; docker logs ci-redis; exit 1
 
       - name: Run tests
         run: pytest -v
