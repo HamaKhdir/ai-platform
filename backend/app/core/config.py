@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     redis_host: str = "localhost"
     redis_port: int = 6380
+    redis_db: int = 0
     redis_password: SecretStr
 
     jwt_secret: SecretStr

@@ -5,6 +5,7 @@ import pytest_asyncio
 
 # پێش import ی ئەپ: تێستەکان هەمیشە لەسەر داتابەیسی تێست ڕادەکەن
 os.environ["POSTGRES_DB"] = "ai_platform_test"
+os.environ["REDIS_DB"] = "15"
 
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
@@ -58,3 +59,28 @@ async def db_session(db_engine: AsyncEngine):
     async with maker() as session:
         yield session
     await _truncate_tenants(db_engine)
+
+
+@pytest_asyncio.fixture
+async def redis_client():
+    import redis.asyncio as aioredis
+
+    settings = get_settings()
+    # پاسەوان: تەنها db 15 ی تێست. db 0 ی گەشەپێدان هەرگیز ناسڕدرێتەوە
+    if settings.redis_db != 15:
+        pytest.exit(
+            f"Refusing to FLUSHDB redis db {settings.redis_db}: tests use db 15",
+            returncode=2,
+        )
+    client = aioredis.Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        password=settings.redis_password.get_secret_value(),
+        db=settings.redis_db,
+    )
+    await client.flushdb()
+    try:
+        yield client
+    finally:
+        await client.flushdb()
+        await client.aclose()
