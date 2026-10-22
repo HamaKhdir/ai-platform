@@ -83,3 +83,13 @@
 - **پارامێتەرەکانی `argon2id` گریمانەی argon2-cffi ن.** پێش production دەبێت بەپێی ڕێنمایی OWASP و سەرچاوەی سێرڤەر پشکنرێن.
 - گۆڕینی `JWT_SECRET` هەموو token ەکان بەتاڵ دەکاتەوە.
 - `JWT_SECRET` لە `.env` دایە و لە Git دا نییە. لە CI نرخی ساختە بەکاردێت.
+
+## ١١. باکئێندی Compose و پشکنینی دەستی
+
+- بۆ باکئێند هەمیشە `up -d --build --no-deps --force-recreate backend` بەکاربهێنە. `--no-recreate` container ی کۆن بەکاردێنێتەوە و ئیمیجی نوێ نابینێت.
+- `docker compose exec -e H=...` پێویستە بۆ گۆڕاوەی ناو container؛ `env=` ی Python تەنها ماکەکە دەگۆڕێت.
+- `ai_platform` (گەشەپێدان) بەکارهێنەری `dev@x.com` و `dev2@x.com` ی تێدایە (tenant ی `dev` و `dev2`) بۆ پشکنینی دەستی. پاسوۆردەکە ساختەیە و تەنها بۆ گەشەپێدانە.
+- پشکنینی دەستی سەلماندی: login و `/me` لەگەڵ `app_runtime` ی ڕاستەقینە کار دەکەن، و ٢٠٠ داواکاری هاوکات (٨ thread) بۆ دوو tenant هیچ تێکەڵبوونیان نەبوو.
+- **`/auth/login` rate limiting ی نییە** و بەرامبەر brute-force بێ پارێزەرە. پێش production پێویستە.
+- `admin_engine` هێشتا بەکارنایەت و لە shutdown ی `main.py` دا `dispose` ناکرێت.
+- dummy hash ی timing لە login دا بە تێست نەپارێزراوە.
