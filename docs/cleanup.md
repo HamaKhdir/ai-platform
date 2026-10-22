@@ -93,3 +93,18 @@
 - **`/auth/login` rate limiting ی نییە** و بەرامبەر brute-force بێ پارێزەرە. پێش production پێویستە.
 - `admin_engine` هێشتا بەکارنایەت و لە shutdown ی `main.py` دا `dispose` ناکرێت.
 - dummy hash ی timing لە login دا بە تێست نەپارێزراوە.
+
+## ١٢. Redis و rate limiting
+
+- Redis لە `docker-compose.redis.yml` ە، لەسەر `127.0.0.1:6380`، بە پاسوۆرد (`REDIS_PASSWORD` لە `.env`)، بێ persistence.
+- db 0 بۆ گەشەپێدان، db 15 بۆ تێستەکان. fixture ی `redis_client` تەنها db 15 `FLUSHDB` دەکات و ئەگەر db ی تر بوو `pytest.exit` دەکات.
+- لە CI، Redis بە `docker run` دەستپێ دەکات (نەک service container) چونکە service container ناتوانێت `--requirepass` بدات.
+- `/auth/login`: ٥ هەوڵی شکستخواردوو بۆ هەر `(slug, email)` و ٢٠ بۆ هەر IP لە ١٥ خولەکدا، ئینجا `429` + `Retry-After`. سەرکەوتن ژمارەی جووتەکە دەسڕێتەوە.
+- **fail-closed:** ئەگەر Redis بەردەست نەبوو، `503`، و `verify_password` هەرگیز نابانگکرێت.
+- کلیلەکان `rl:login:{slug}:{sha256(email)}` و `rl:login:ip:{ip}`؛ ئیمەیڵ لە Redis دا نییە.
+- `expire(..., nx=True)` پەنجەرەکە ڕانەکێشێت؛ بە تێست پارێزراوە.
+- **سنوور:** IP پشت proxy دەبێتە IP ی proxy (`request.client.host`)؛ `X-Forwarded-For` ساختە دەکرێت، بۆیە بەکارنەهێنراوە.
+- **سنوور:** لە نێوان `check` و `record_failure` دا race هەیە؛ چەند داواکاری هاوکات دەتوانن لە ٥ تێپەڕن.
+- **سنوور:** کلاینتی Redis گلۆباڵە (`deps.get_redis`) و لە shutdown دا نادرێتەوە.
+- **وانە:** لە zsh، `$F` بۆ چەند `-f` دابەش نابێت؛ فەرمانەکانی `docker compose` بە تەواوی بنووسە.
+- **وانە:** تێستی `nx` و `check` تەنها بە شکاندنی ئەنقەست دۆزرانەوە؛ تێستی تێپەڕیو بەتەنها بەس نییە.
