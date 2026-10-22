@@ -34,3 +34,15 @@ async def get_tenant_session(
                 {"t": str(tenant_id)},
             )
             yield session
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> uuid.UUID:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    try:
+        user_id, _tenant_id = decode_access_token(credentials.credentials)
+    except TokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    return user_id
