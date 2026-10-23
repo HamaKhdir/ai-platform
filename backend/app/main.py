@@ -13,13 +13,24 @@ from app.api.me import router as me_router
 from app.api.search import router as search_router
 from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
-from app.core.embedding import OpenAIEmbedder
+from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
 from app.core.logging import setup_logging
 from app.db.session import admin_engine, engine
 
 settings = get_settings()
 setup_logging(settings.log_level)
 logger = logging.getLogger(__name__)
+
+
+def make_embedder() -> Embedder:
+    if settings.embedder_provider == "fake":
+        logger.warning("using the FAKE embedder: search results are meaningless")
+        return FakeEmbedder()
+    return OpenAIEmbedder(
+        settings.openai_api_key.get_secret_value(),
+        settings.openai_base_url,
+        settings.openai_embedding_model,
+    )
 
 
 @asynccontextmanager
@@ -33,11 +44,7 @@ async def lifespan(app: FastAPI):
         socket_connect_timeout=2,
         socket_timeout=2,
     )
-    app.state.embedder = OpenAIEmbedder(
-        settings.openai_api_key.get_secret_value(),
-        settings.openai_base_url,
-        settings.openai_embedding_model,
-    )
+    app.state.embedder = make_embedder()
     yield
     logger.info("application shutting down")
     await app.state.redis.aclose()
