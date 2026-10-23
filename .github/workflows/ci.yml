@@ -63,6 +63,9 @@ jobs:
       - name: Lint with ruff
         run: ruff check .
 
+      - name: Type check with mypy
+        run: mypy app
+
       - name: Start redis with password
         run: |
           docker run -d --name ci-redis -p 6379:6379 redis:7-alpine \

@@ -57,7 +57,9 @@ async def rotate(session: AsyncSession, raw: str):
     h = hash_token(raw)
     row = (await session.execute(_ROTATE, {"h": h})).first()
     if row is not None:
-        user_id, tenant_id, family_id = row
+        user_id, tenant_id, family_id = (
+            uuid.UUID(str(v)) for v in tuple(row)
+        )
         return await issue(session, user_id, tenant_id, family_id)
     seen = (await session.execute(
         text("SELECT family_id, used_at, revoked_at FROM refresh_tokens "

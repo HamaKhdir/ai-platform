@@ -101,6 +101,6 @@ async def login(
             await limiter.release_success(body.slug, email, ip)
     except LimiterUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
-    if token is None:
+    if token is None or refresh_raw is None:
         raise _invalid()
     return LoginResponse(access_token=token, refresh_token=refresh_raw)

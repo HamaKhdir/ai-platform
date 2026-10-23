@@ -54,9 +54,14 @@ class RateLimiter:
             if self._pair_limit is not None:
                 pair_key = self._pair_key(slug, email)
                 pair_n = await self._incr(pair_key)
-            over_pair = pair_key is not None and pair_n > self._pair_limit
+            over_pair = (
+                pair_key is not None
+                and self._pair_limit is not None
+                and pair_n > self._pair_limit
+            )
             if over_pair or ip_n > self._ip_limit:
-                ttl = await self._r.ttl(pair_key if over_pair else ip_key)
+                hit = pair_key if (over_pair and pair_key is not None) else ip_key
+                ttl = await self._r.ttl(hit)
                 raise RateLimited(max(int(ttl), 1))
         except RedisError as exc:
             raise LimiterUnavailable from exc
