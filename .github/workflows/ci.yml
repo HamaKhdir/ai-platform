@@ -60,6 +60,9 @@ jobs:
       - name: Check models match migrations
         run: alembic check
 
+      - name: Lint with ruff
+        run: ruff check .
+
       - name: Start redis with password
         run: |
           docker run -d --name ci-redis -p 6379:6379 redis:7-alpine \
