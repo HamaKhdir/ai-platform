@@ -9,7 +9,7 @@ from app.api.health import router as health_router
 from app.api.me import router as me_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.db.session import engine
+from app.db.session import admin_engine, engine
 
 settings = get_settings()
 setup_logging(settings.log_level)
@@ -31,6 +31,7 @@ async def lifespan(app: FastAPI):
     logger.info("application shutting down")
     await app.state.redis.aclose()
     await engine.dispose()
+    await admin_engine.dispose()
 
 
 app = FastAPI(title="AI Platform API", version="0.1.0", lifespan=lifespan)
