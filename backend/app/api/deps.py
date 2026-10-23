@@ -58,3 +58,16 @@ def get_refresh_limiter(request: Request):
     from app.core.rate_limit import RateLimiter
 
     return RateLimiter(request.app.state.redis, "refresh", ip_limit=60)
+
+
+async def require_admin(
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_tenant_session),
+) -> AsyncSession:
+    q = text("SELECT role, is_active FROM users WHERE id = :i")
+    row = (await session.execute(q, {"i": user_id})).first()
+    if row is None or not row.is_active:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    if row.role != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "forbidden")
+    return session
