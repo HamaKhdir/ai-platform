@@ -1,1 +1,1 @@
-x: int = "a"
+import os
