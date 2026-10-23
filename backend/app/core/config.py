@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     redis_port: int = 6380
     redis_db: int = 0
     redis_password: SecretStr
+    openai_api_key: SecretStr
 
     jwt_secret: SecretStr
 
