@@ -176,7 +176,7 @@ async def test_empty_setting_on_same_connection_sees_nothing(db_engine):
     SAME connection becomes an empty string, not NULL. The policy must treat
     that as no tenant (NULLIF) instead of failing with invalid uuid syntax."""
     async with db_engine.connect() as conn:
-        await conn.execute(text("TRUNCATE users, tenants"))
+        await conn.execute(text("TRUNCATE refresh_tokens, users, tenants"))
         await conn.commit()
 
         t1 = Tenant(name="One", slug="one")
@@ -210,5 +210,5 @@ async def test_empty_setting_on_same_connection_sees_nothing(db_engine):
             seen = (await conn.execute(text("SELECT count(*) FROM users"))).scalar_one()
             assert seen == 0
 
-        await conn.execute(text("TRUNCATE users, tenants"))
+        await conn.execute(text("TRUNCATE refresh_tokens, users, tenants"))
         await conn.commit()
