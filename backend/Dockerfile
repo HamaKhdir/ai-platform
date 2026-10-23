@@ -12,7 +12,6 @@ RUN pip install -r requirements.txt
 
 # ئینکۆدەری tiktoken لەکاتی دروستکردندا دادەبەزێت، تا runtime پێویستی بە ئینتەرنێت نەبێت
 ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
-RUN python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"
 
 
 # ---------- قۆناغی ٢: ئیمیجی کۆتایی ----------
