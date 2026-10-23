@@ -89,3 +89,9 @@ def get_documents_limiter(request: Request):
     from app.core.rate_limit import RateLimiter
 
     return RateLimiter(request.app.state.redis, "documents", ip_limit=1000, pair_limit=10)
+
+
+def get_search_limiter(request: Request):
+    from app.core.rate_limit import RateLimiter
+
+    return RateLimiter(request.app.state.redis, "search", ip_limit=1000, pair_limit=60)
