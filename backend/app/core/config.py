@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     redis_db: int = 0
     redis_password: SecretStr
     openai_api_key: SecretStr
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_embedding_model: str = "text-embedding-3-small"
 
     jwt_secret: SecretStr
 
