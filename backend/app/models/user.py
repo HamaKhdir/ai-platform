@@ -23,6 +23,7 @@ class User(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "email"),
         CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("role IN ('admin', 'member')", name="role_valid"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
@@ -32,6 +33,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320))
     password_hash: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
