@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -18,7 +18,7 @@ async def _seed(session):
     session.add(u)
     await session.flush()
     fam = uuid.uuid4()
-    exp = datetime.now(timezone.utc) + timedelta(days=30)
+    exp = datetime.now(UTC) + timedelta(days=30)
     session.add(RefreshToken(tenant_id=t.id, user_id=u.id, family_id=fam,
                              token_hash=H, expires_at=exp))
     await session.flush()

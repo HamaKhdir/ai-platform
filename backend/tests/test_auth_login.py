@@ -1,4 +1,3 @@
-import pytest
 import pytest_asyncio
 from argon2 import PasswordHasher
 from fastapi import FastAPI

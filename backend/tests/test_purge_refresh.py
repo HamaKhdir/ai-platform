@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -7,7 +7,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.models import RefreshToken, Tenant, User
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 async def _tenant(s, slug):

@@ -11,9 +11,6 @@ from app.models.base import Base
 
 config = context.config
 
-"""
-کاتێک فۆڵدەری مێگرەیشن و فایلەکانی Alembic بە فەرمانی ئینیت دروست دەبن، Alembic بە شێوازێکی خۆکارانە (Automatic) ئەم دێڕە لە ناو فایلی env.pyـدا دەنووسێت. واتە تۆ نەنووسیوەتە، بەڵکو خودی سیستەمی Alembic لە تەمپڵێتەکەیدا دایناوە.
-"""
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)

@@ -1,7 +1,6 @@
 import uuid
 from datetime import timedelta
 
-import pytest
 import pytest_asyncio
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient

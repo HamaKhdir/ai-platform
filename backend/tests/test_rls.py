@@ -179,7 +179,6 @@ async def test_empty_setting_on_same_connection_sees_nothing(db_engine):
         await conn.execute(text("TRUNCATE refresh_tokens, users, tenants"))
         await conn.commit()
 
-        t1 = Tenant(name="One", slug="one")
         async with conn.begin():
             await conn.execute(
                 text("INSERT INTO tenants (id, name, slug) VALUES (gen_random_uuid(), 'One', 'one')")

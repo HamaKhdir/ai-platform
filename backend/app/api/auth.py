@@ -75,9 +75,9 @@ async def login(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "too many attempts",
             headers={"Retry-After": str(exc.retry_after)},
-        )
+        ) from None
     except LimiterUnavailable:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
 
     token = None
     refresh_raw = None
@@ -100,7 +100,7 @@ async def login(
         if token is not None:
             await limiter.release_success(body.slug, email, ip)
     except LimiterUnavailable:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     if token is None:
         raise _invalid()
     return LoginResponse(access_token=token, refresh_token=refresh_raw)

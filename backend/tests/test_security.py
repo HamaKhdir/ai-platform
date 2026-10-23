@@ -1,6 +1,19 @@
+import uuid
+from datetime import timedelta
+
+import jwt as pyjwt
+import pytest
 from argon2 import PasswordHasher
 
-from app.core.security import hash_password, needs_rehash, verify_password
+from app.core.config import get_settings
+from app.core.security import (
+    TokenError,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    needs_rehash,
+    verify_password,
+)
 
 PW = "not-a-real-password"
 
@@ -45,19 +58,6 @@ def test_hash_with_weaker_parameters_needs_rehash():
 
 
 # ---- JWT ----
-import uuid
-from datetime import timedelta
-
-import jwt as pyjwt
-import pytest
-
-from app.core.config import get_settings
-from app.core.security import (
-    TokenError,
-    create_access_token,
-    decode_access_token,
-)
-
 UID = uuid.uuid4()
 TID = uuid.uuid4()
 

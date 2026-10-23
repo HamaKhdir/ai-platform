@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,7 +30,7 @@ async def issue(session: AsyncSession, user_id: uuid.UUID,
         tenant_id=tenant_id, user_id=user_id,
         family_id=family_id or uuid.uuid4(),
         token_hash=hash_token(raw),
-        expires_at=datetime.now(timezone.utc) + REFRESH_TTL,
+        expires_at=datetime.now(UTC) + REFRESH_TTL,
     ))
     await session.flush()
     return raw

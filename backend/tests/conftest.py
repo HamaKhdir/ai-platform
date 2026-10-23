@@ -10,7 +10,6 @@ os.environ["REDIS_DB"] = "15"
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncEngine,
-    AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )

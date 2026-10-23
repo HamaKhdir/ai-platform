@@ -6,8 +6,8 @@ from redis.asyncio import Redis
 
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
-from app.api.me import router as me_router
 from app.api.logout import router as logout_router
+from app.api.me import router as me_router
 from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging

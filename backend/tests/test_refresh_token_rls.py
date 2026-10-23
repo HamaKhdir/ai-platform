@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -16,7 +16,7 @@ async def _seed(session):
     u2 = User(tenant_id=t2.id, email="b@x.com", password_hash="h")
     session.add_all([u1, u2])
     await session.flush()
-    exp = datetime.now(timezone.utc) + timedelta(days=30)
+    exp = datetime.now(UTC) + timedelta(days=30)
     for i, (t, u) in enumerate(((t1, u1), (t2, u2))):
         session.add(
             RefreshToken(

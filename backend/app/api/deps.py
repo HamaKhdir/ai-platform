@@ -25,7 +25,7 @@ async def get_tenant_session(
     try:
         _user_id, tenant_id = decode_access_token(credentials.credentials)
     except TokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
 
     async with factory() as session:
         async with session.begin():
@@ -44,7 +44,7 @@ def get_current_user_id(
     try:
         user_id, _tenant_id = decode_access_token(credentials.credentials)
     except TokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
     return user_id
 
 

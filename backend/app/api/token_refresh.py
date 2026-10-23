@@ -38,9 +38,9 @@ async def refresh(
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts",
             headers={"Retry-After": str(exc.retry_after)},
-        )
+        ) from None
     except LimiterUnavailable:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     outcome = None
     owner = None
     async with factory() as session:

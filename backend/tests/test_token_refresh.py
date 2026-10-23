@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_refresh_limiter, get_session_factory
-from app.core.rate_limit import RateLimiter
 from app.api.token_refresh import router
+from app.core.rate_limit import RateLimiter
 from app.core.refresh import issue
 from app.core.security import decode_access_token
 from app.models import Tenant, User
