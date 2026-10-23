@@ -126,3 +126,7 @@
 - `POST /auth/logout` تەنها refresh token وەردەگرێت و هەموو خێزانەکە (`family_id`) هەڵدەوەشێنێتەوە؛ idempotent ە و token ی نەناسراو یش `204` دەدات (زانیاری نادات).
 - logout هەمان limiter ی IP ی `/auth/refresh` بەکاردێنێت (٦٠ لە ١٥ خولەک، fail-closed).
 - **سنوور:** logout تەنها refresh token هەڵدەوەشێنێتەوە؛ access token ی دزراو تا ١٥ خولەک کار دەکات تا denylist ی `jti` زیاد دەکرێت.
+- `purge_expired_refresh_tokens(p_keep interval DEFAULT '7 days')` فەنکشنی `SECURITY DEFINER` ە و token ی بەسەرچووی کۆنتر لە ٧ ڕۆژ لە هەموو tenant ەکان دەسڕێتەوە، و ژمارەی سڕاوەکان دەگەڕێنێتەوە.
+- مافی `EXECUTE` ی هەیە بۆ `app_runtime` (نەک `PUBLIC`)؛ زیانی ئەم مافە سنووردارە چونکە تەنها token ی بەسەرچوو دەسڕێتەوە.
+- `ai_platform` گەیشتە `e3b8d52f7a40`.
+- **سنوور:** هیچ job ێک فەنکشنەکە بە خول بانگ ناکات؛ پێویستە scheduler یان ڕۆڵی تایبەتی `app_janitor`.
