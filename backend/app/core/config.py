@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr
     openai_base_url: str = "https://api.openai.com/v1"
     openai_embedding_model: str = "text-embedding-3-small"
+    chunk_tokens: int = 500
+    chunk_overlap: int = 75
 
     jwt_secret: SecretStr
 
