@@ -52,3 +52,9 @@ def get_limiter(request: Request):
     from app.core.rate_limit import LoginLimiter
 
     return LoginLimiter(request.app.state.redis)
+
+
+def get_refresh_limiter(request: Request):
+    from app.core.rate_limit import RateLimiter
+
+    return RateLimiter(request.app.state.redis, "refresh", ip_limit=60)

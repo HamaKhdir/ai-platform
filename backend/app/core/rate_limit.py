@@ -18,43 +18,59 @@ class LimiterUnavailable(Exception):
     """Redis is unreachable: callers must fail closed."""
 
 
-def _pair_key(slug: str, email: str) -> str:
-    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
-    return f"rl:login:{slug}:{digest}"
+def _digest(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()
 
 
-def _ip_key(ip: str) -> str:
-    return f"rl:login:ip:{ip}"
-
-
-class LoginLimiter:
-    def __init__(self, client: Redis):
+class RateLimiter:
+    def __init__(self, client: Redis, name: str, ip_limit: int,
+                 pair_limit: int | None = None,
+                 window: int = WINDOW_SECONDS):
         self._r = client
+        self._name = name
+        self._ip_limit = ip_limit
+        self._pair_limit = pair_limit
+        self._window = window
+
+    def _pair_key(self, slug: str, email: str) -> str:
+        return f"rl:{self._name}:{slug}:{_digest(email)}"
+
+    def _ip_key(self, ip: str) -> str:
+        return f"rl:{self._name}:ip:{ip}"
+
+    async def _incr(self, key: str) -> int:
+        async with self._r.pipeline(transaction=True) as pipe:
+            pipe.incr(key)
+            pipe.expire(key, self._window, nx=True)
+            res = await pipe.execute()
+        return int(res[0])
 
     async def reserve(self, slug: str, email: str, ip: str) -> None:
-        """Atomically count this attempt BEFORE checking the password."""
+        """Atomically count this attempt BEFORE doing the expensive check."""
         try:
-            pair_key, ip_key = _pair_key(slug, email), _ip_key(ip)
-            counts = []
-            for key in (pair_key, ip_key):
-                async with self._r.pipeline(transaction=True) as pipe:
-                    pipe.incr(key)
-                    pipe.expire(key, WINDOW_SECONDS, nx=True)
-                    res = await pipe.execute()
-                counts.append(int(res[0]))
-            if counts[0] > PAIR_LIMIT or counts[1] > IP_LIMIT:
-                key = pair_key if counts[0] > PAIR_LIMIT else ip_key
-                ttl = await self._r.ttl(key)
+            ip_key = self._ip_key(ip)
+            ip_n = await self._incr(ip_key)
+            pair_n, pair_key = 0, None
+            if self._pair_limit is not None:
+                pair_key = self._pair_key(slug, email)
+                pair_n = await self._incr(pair_key)
+            over_pair = pair_key is not None and pair_n > self._pair_limit
+            if over_pair or ip_n > self._ip_limit:
+                ttl = await self._r.ttl(pair_key if over_pair else ip_key)
                 raise RateLimited(max(int(ttl), 1))
         except RedisError as exc:
             raise LimiterUnavailable from exc
 
     async def release_success(self, slug: str, email: str, ip: str) -> None:
-        """Successful login: clear the pair counter and give the IP slot back."""
         try:
-            await self._r.delete(_pair_key(slug, email))
-            ip_key = _ip_key(ip)
+            if self._pair_limit is not None:
+                await self._r.delete(self._pair_key(slug, email))
+            ip_key = self._ip_key(ip)
             if int(await self._r.get(ip_key) or 0) > 0:
                 await self._r.decr(ip_key)
         except RedisError as exc:
             raise LimiterUnavailable from exc
+
+
+def LoginLimiter(client: Redis) -> RateLimiter:
+    return RateLimiter(client, "login", IP_LIMIT, PAIR_LIMIT)
