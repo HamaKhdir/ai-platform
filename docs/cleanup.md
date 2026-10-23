@@ -110,3 +110,16 @@
 - **وانە:** لە zsh، `$F` بۆ چەند `-f` دابەش نابێت؛ فەرمانەکانی `docker compose` بە تەواوی بنووسە.
 - **وانە:** تێستی `nx` و `check` تەنها بە شکاندنی ئەنقەست دۆزرانەوە؛ تێستی تێپەڕیو بەتەنها بەس نییە.
 - **سنوور:** `release_success` `get` ئینجا `decr` دەکات؛ race ی بچووک دەتوانێت ژمارەی IP کەمێک هەڵە بکات.
+
+## ١٣. Refresh token
+
+- `/auth/login` ئێستا `refresh_token` یش دەدات؛ `/auth/refresh` token ی نوێ (rotation) دەدات.
+- refresh token ٣٠ ڕۆژە، دەقێکی هەڕەمەکی (`token_urlsafe(32)`)ـە و تەنها `sha256` ی لە `refresh_tokens` هەڵدەگیرێت.
+- هەر `rotate` بە `UPDATE ... WHERE used_at IS NULL` ی ئەتۆمی؛ ٢٠ داواکاری هاوکات تەنها یەک token ی نوێ دەدەن.
+- دووبارەبەکارهێنانی token ی بەکارهاتوو هەموو خێزانەکە (`family_id`) هەڵدەوەشێنێتەوە و `401` دەدات.
+- `lookup_refresh_token` فەنکشنی `SECURITY DEFINER` ە (خاوەن `app`)، تەنها `app_runtime` مافی `EXECUTE` ی هەیە؛ ئەمە تاکە شوێنە کە RLS ی `refresh_tokens` تێدەپەڕێنرێت.
+- `/auth/refresh` سنووری IP ی ٦٠ لە ١٥ خولەک هەیە و fail-closed ە (`503` ئەگەر Redis نەبوو).
+- `ai_platform` گەیشتە `d7a2c41e9b15`.
+- **سنوور:** `logout` و denylist ی `jti` نییە؛ access token ی دزراو تا ١٥ خولەک کار دەکات.
+- **سنوور:** token ی بەسەرچووی پاکنەکراوە لە `refresh_tokens` دەمێنێتەوە؛ job ی پاککردنەوە پێویستە.
+- **وانە:** دەقی درێژ بۆ تێرمیناڵ دەبڕێت؛ فەرمان و فایلەکان بە بەشی کورت بنێرە.
