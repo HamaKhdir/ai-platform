@@ -21,5 +21,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       APP_ENV: ${APP_ENV}
+      EMBEDDER_PROVIDER: ${EMBEDDER_PROVIDER:-openai}
     ports:
       - "127.0.0.1:8001:8000"
