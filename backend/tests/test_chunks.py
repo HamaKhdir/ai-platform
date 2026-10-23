@@ -99,3 +99,33 @@ async def test_exact_search_small_tenant_finds_all_own(db_session):
     assert sorted(got) == ["one-0", "one-1", "one-2"]
     assert got[0] == "one-0"
     await db_session.rollback()
+
+
+async def test_empty_setting_on_same_connection_sees_no_chunks(db_engine):
+    async with db_engine.connect() as conn:
+        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.commit()
+        async with conn.begin():
+            tid = (await conn.execute(text(
+                "INSERT INTO tenants (id, name, slug) "
+                "VALUES (gen_random_uuid(), 'T', 't') RETURNING id"))).scalar_one()
+            did = (await conn.execute(text(
+                "INSERT INTO documents (id, tenant_id, title) "
+                "VALUES (gen_random_uuid(), :t, 'd') RETURNING id"), {"t": tid})).scalar_one()
+            await conn.execute(text(
+                "INSERT INTO chunks (id, tenant_id, document_id, position, content, "
+                "embedding, embedding_model) VALUES (gen_random_uuid(), :t, :d, 0, 'x', "
+                "CAST(:e AS vector), 'm')"), {"t": tid, "d": did, "e": lit(vec(0))})
+        async with conn.begin():
+            await conn.execute(text("SET LOCAL ROLE app_runtime"))
+            await conn.execute(text("SELECT set_config('app.current_tenant', :t, true)"),
+                               {"t": str(tid)})
+            assert (await conn.execute(text("SELECT count(*) FROM chunks"))).scalar_one() == 1
+        async with conn.begin():
+            raw = (await conn.execute(text(
+                "SELECT current_setting('app.current_tenant', true)"))).scalar_one()
+            assert raw == ""
+            await conn.execute(text("SET LOCAL ROLE app_runtime"))
+            assert (await conn.execute(text("SELECT count(*) FROM chunks"))).scalar_one() == 0
+        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.commit()
