@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session
 
 from app.api.auth import router
-from app.api.deps import get_limiter, get_session_factory
-from app.core.rate_limit import LoginLimiter
+from app.api.deps import get_limiter, get_refresh_limiter, get_session_factory
+from app.api.token_refresh import router as refresh_router
+from app.core.rate_limit import LoginLimiter, RateLimiter
 from app.core.security import decode_access_token, hash_password
 from app.models import Tenant, User
 
@@ -29,8 +30,12 @@ async def client(db_engine, redis_client):
 
     app = FastAPI()
     app.include_router(router)
+    app.include_router(refresh_router)
     app.dependency_overrides[get_session_factory] = lambda: maker
     app.dependency_overrides[get_limiter] = lambda: LoginLimiter(redis_client)
+    app.dependency_overrides[get_refresh_limiter] = (
+        lambda: RateLimiter(redis_client, "refresh", ip_limit=60)
+    )
     try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://t"
@@ -218,3 +223,27 @@ async def test_concurrent_attempts_are_capped(client, db_session, monkeypatch):
     assert codes.count(401) <= PAIR_LIMIT
     assert codes.count(429) >= 30 - PAIR_LIMIT
     assert len(calls) <= PAIR_LIMIT
+
+
+async def test_login_returns_refresh_token(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body())
+    assert r.status_code == 200
+    assert r.json()["refresh_token"]
+
+
+async def test_login_refresh_token_works_with_refresh_endpoint(client, db_session):
+    t1, _, u1 = await _seed(db_session)
+    raw = (await client.post("/auth/login", json=_body())).json()["refresh_token"]
+    r = await client.post("/auth/refresh", json={"refresh_token": raw})
+    assert r.status_code == 200
+    assert decode_access_token(r.json()["access_token"]) == (u1.id, t1.id)
+    assert r.json()["refresh_token"] != raw
+
+
+async def test_failed_login_issues_no_refresh_token(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body(password="wrong"))
+    assert r.status_code == 401
+    n = (await db_session.execute(text("SELECT count(*) FROM refresh_tokens"))).scalar_one()
+    assert n == 0

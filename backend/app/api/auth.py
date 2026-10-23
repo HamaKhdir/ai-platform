@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import get_limiter, get_session_factory
 from app.core.rate_limit import LimiterUnavailable, RateLimited
+from app.core.refresh import issue
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -27,6 +28,10 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class LoginResponse(TokenResponse):
+    refresh_token: str
 
 
 def _invalid() -> HTTPException:
@@ -54,13 +59,13 @@ async def _find_user(session: AsyncSession, slug: str, email: str):
     return tenant_id, row
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=LoginResponse)
 async def login(
     body: LoginRequest,
     request: Request,
     factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
     limiter=Depends(get_limiter),
-) -> TokenResponse:
+) -> LoginResponse:
     email = body.email.strip().lower()
     ip = request.client.host if request.client else "unknown"
     try:
@@ -75,6 +80,7 @@ async def login(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
 
     token = None
+    refresh_raw = None
     async with factory() as session:
         async with session.begin():
             tenant_id, row = await _find_user(session, body.slug, email)
@@ -88,6 +94,7 @@ async def login(
                         {"h": hash_password(body.password), "i": row.id},
                     )
                 token = create_access_token(row.id, tenant_id)
+                refresh_raw = await issue(session, row.id, tenant_id)
 
     try:
         if token is not None:
@@ -96,4 +103,4 @@ async def login(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable")
     if token is None:
         raise _invalid()
-    return TokenResponse(access_token=token)
+    return LoginResponse(access_token=token, refresh_token=refresh_raw)
