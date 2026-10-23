@@ -123,3 +123,6 @@
 - **سنوور:** `logout` و denylist ی `jti` نییە؛ access token ی دزراو تا ١٥ خولەک کار دەکات.
 - **سنوور:** token ی بەسەرچووی پاکنەکراوە لە `refresh_tokens` دەمێنێتەوە؛ job ی پاککردنەوە پێویستە.
 - **وانە:** دەقی درێژ بۆ تێرمیناڵ دەبڕێت؛ فەرمان و فایلەکان بە بەشی کورت بنێرە.
+- `POST /auth/logout` تەنها refresh token وەردەگرێت و هەموو خێزانەکە (`family_id`) هەڵدەوەشێنێتەوە؛ idempotent ە و token ی نەناسراو یش `204` دەدات (زانیاری نادات).
+- logout هەمان limiter ی IP ی `/auth/refresh` بەکاردێنێت (٦٠ لە ١٥ خولەک، fail-closed).
+- **سنوور:** logout تەنها refresh token هەڵدەوەشێنێتەوە؛ access token ی دزراو تا ١٥ خولەک کار دەکات تا denylist ی `jti` زیاد دەکرێت.
