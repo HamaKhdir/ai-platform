@@ -69,3 +69,10 @@ async def rotate(session: AsyncSession, raw: str):
              "WHERE family_id = :f AND revoked_at IS NULL"),
         {"f": seen.family_id})
     return REUSED
+
+
+async def revoke_family(session: AsyncSession, family_id: uuid.UUID) -> None:
+    await session.execute(
+        text("UPDATE refresh_tokens SET revoked_at = now() "
+             "WHERE family_id = :f AND revoked_at IS NULL"),
+        {"f": family_id})
