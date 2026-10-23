@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
     chunk_tokens: int = 500
     chunk_overlap: int = 75
+    max_document_chars: int = 200_000
 
     jwt_secret: SecretStr
 

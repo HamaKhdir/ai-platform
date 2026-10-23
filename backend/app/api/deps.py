@@ -48,6 +48,18 @@ def get_current_user_id(
     return user_id
 
 
+def get_current_tenant_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> uuid.UUID:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    try:
+        _user_id, tenant_id = decode_access_token(credentials.credentials)
+    except TokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
+    return tenant_id
+
+
 def get_limiter(request: Request):
     from app.core.rate_limit import LoginLimiter
 

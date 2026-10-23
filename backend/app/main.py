@@ -6,11 +6,13 @@ from redis.asyncio import Redis
 
 from app.api.admin import router as admin_router
 from app.api.auth import router as auth_router
+from app.api.documents import router as documents_router
 from app.api.health import router as health_router
 from app.api.logout import router as logout_router
 from app.api.me import router as me_router
 from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
+from app.core.embedding import OpenAIEmbedder
 from app.core.logging import setup_logging
 from app.db.session import admin_engine, engine
 
@@ -30,6 +32,11 @@ async def lifespan(app: FastAPI):
         socket_connect_timeout=2,
         socket_timeout=2,
     )
+    app.state.embedder = OpenAIEmbedder(
+        settings.openai_api_key.get_secret_value(),
+        settings.openai_base_url,
+        settings.openai_embedding_model,
+    )
     yield
     logger.info("application shutting down")
     await app.state.redis.aclose()
@@ -43,5 +50,6 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(me_router)
+app.include_router(documents_router)
 app.include_router(logout_router)
 app.include_router(refresh_router)
