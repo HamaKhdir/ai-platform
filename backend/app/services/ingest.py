@@ -6,6 +6,8 @@ from app.core.chunking import split
 from app.core.embedding import Embedder
 from app.models import Chunk, Document
 
+BATCH = 100
+
 
 async def ingest_document(
     session: AsyncSession,
@@ -19,7 +21,9 @@ async def ingest_document(
     pieces = split(text, max_tokens, overlap)
     if not pieces:
         raise ValueError("document has no text")
-    vectors = await embedder.embed(pieces)  # fails before anything is written
+    vectors: list[list[float]] = []
+    for i in range(0, len(pieces), BATCH):  # all batches finish before any write
+        vectors.extend(await embedder.embed(pieces[i : i + BATCH]))
     doc = Document(tenant_id=tenant_id, title=title)
     session.add(doc)
     await session.flush()
