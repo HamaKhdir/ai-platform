@@ -10,6 +10,7 @@ BASE = dict(
     app_runtime_password="not-a-real-runtime-password",
     redis_password="not-a-real-redis-password",
     openai_api_key="not-a-real-openai-key",
+    app_env="dev",
 )
 
 
@@ -68,3 +69,28 @@ def test_settings_require_openai_api_key(monkeypatch):
 
     fields = {e["loc"][0] for e in exc_info.value.errors()}
     assert fields == {"openai_api_key"}
+
+
+def test_settings_require_app_env(monkeypatch):
+    monkeypatch.delenv("APP_ENV", raising=False)
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(
+            _env_file=None,
+            jwt_secret="not-a-real-jwt-secret-for-tests",
+            **{k: v for k, v in BASE.items() if k != "app_env"},
+        )
+    assert {e["loc"][0] for e in exc_info.value.errors()} == {"app_env"}
+
+
+def test_fake_embedder_is_rejected_in_prod():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            jwt_secret="not-a-real-jwt-secret-for-tests",
+            **{**BASE, "app_env": "prod", "embedder_provider": "fake"},
+        )
+    Settings(
+        _env_file=None,
+        jwt_secret="not-a-real-jwt-secret-for-tests",
+        **{**BASE, "app_env": "dev", "embedder_provider": "fake"},
+    )

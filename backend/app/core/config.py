@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -17,6 +18,7 @@ class Settings(BaseSettings):
     )
 
     log_level: str = "INFO"
+    app_env: Literal["dev", "prod"]
 
     postgres_user: str
     postgres_password: SecretStr
@@ -37,8 +39,15 @@ class Settings(BaseSettings):
     chunk_tokens: int = 500
     chunk_overlap: int = 75
     max_document_chars: int = 200_000
+    embedder_provider: Literal["openai", "fake"] = "openai"
 
     jwt_secret: SecretStr
+
+    @model_validator(mode="after")
+    def _no_fake_embedder_in_prod(self) -> "Settings":
+        if self.app_env == "prod" and self.embedder_provider == "fake":
+            raise ValueError("embedder_provider=fake is not allowed in prod")
+        return self
 
     @property
     def runtime_database_url(self) -> URL:

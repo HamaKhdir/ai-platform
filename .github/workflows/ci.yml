@@ -41,6 +41,7 @@ jobs:
       APP_RUNTIME_PASSWORD: ci-not-a-real-runtime-password
       REDIS_PASSWORD: ci-not-a-real-redis-password
       OPENAI_API_KEY: ci-not-a-real-openai-key
+      APP_ENV: dev
       REDIS_HOST: localhost
       REDIS_PORT: "6379"
     steps:
