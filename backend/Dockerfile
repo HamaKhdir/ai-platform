@@ -10,6 +10,10 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+# ئینکۆدەری tiktoken لەکاتی دروستکردندا دادەبەزێت، تا runtime پێویستی بە ئینتەرنێت نەبێت
+ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
+RUN python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"
+
 
 # ---------- قۆناغی ٢: ئیمیجی کۆتایی ----------
 FROM python:3.11-slim AS runtime
@@ -25,6 +29,8 @@ RUN groupadd --system --gid 10001 app \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /opt/tiktoken /opt/tiktoken
+ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
 COPY alembic.ini ./
 COPY app ./app
 
