@@ -83,3 +83,9 @@ async def require_admin(
     if row.role != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "forbidden")
     return session
+
+
+def get_documents_limiter(request: Request):
+    from app.core.rate_limit import RateLimiter
+
+    return RateLimiter(request.app.state.redis, "documents", ip_limit=1000, pair_limit=10)

@@ -5,9 +5,10 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session_factory
+from app.api.deps import get_documents_limiter, get_session_factory
 from app.api.documents import MAX_CHARS, router
 from app.core.embedding import EmbeddingError, FakeEmbedder
+from app.core.rate_limit import RateLimiter
 from app.core.security import create_access_token
 from app.models import Tenant, User
 
@@ -20,7 +21,7 @@ class FailingEmbedder:
 
 
 @pytest_asyncio.fixture
-async def app_client(db_engine):
+async def app_client(db_engine, redis_client):
     maker = async_sessionmaker(db_engine, expire_on_commit=False, info={"as_runtime": True})
 
     @event.listens_for(Session, "after_begin")
@@ -32,6 +33,9 @@ async def app_client(db_engine):
     app.include_router(router)
     app.state.embedder = FakeEmbedder()
     app.dependency_overrides[get_session_factory] = lambda: maker
+    app.dependency_overrides[get_documents_limiter] = (
+        lambda: RateLimiter(redis_client, "documents", ip_limit=1000, pair_limit=10)
+    )
     try:
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://t") as c:
@@ -107,3 +111,44 @@ async def test_tenant_comes_from_token(app_client, db_session):
     await c.post("/documents", json=BODY, headers=auth(u, t1))
     q = text("SELECT tenant_id FROM documents")
     assert (await db_session.execute(q)).scalar_one() == t1.id
+
+
+async def test_eleventh_upload_is_429(app_client, db_session):
+    _, c = app_client
+    t1, _, u = await seed(db_session)
+    for _ in range(10):
+        assert (await c.post("/documents", json=BODY, headers=auth(u, t1))).status_code == 201
+    r = await c.post("/documents", json=BODY, headers=auth(u, t1))
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+
+
+async def test_redis_down_is_503_and_embeds_nothing(app_client, db_session):
+    from redis.asyncio import Redis
+
+    app, c = app_client
+    calls = []
+
+    class Spy(FakeEmbedder):
+        async def embed(self, texts):
+            calls.append(1)
+            return await super().embed(texts)
+
+    app.state.embedder = Spy()
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    app.dependency_overrides[get_documents_limiter] = (
+        lambda: RateLimiter(dead, "documents", ip_limit=1000, pair_limit=10)
+    )
+    t1, _, u = await seed(db_session)
+    r = await c.post("/documents", json=BODY, headers=auth(u, t1))
+    assert r.status_code == 503
+    assert calls == []
+    await dead.aclose()
+
+
+def test_documents_limiter_in_deps_has_expected_limits():
+    from types import SimpleNamespace
+
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(redis=object())))
+    lim = get_documents_limiter(req)
+    assert (lim._name, lim._pair_limit, lim._ip_limit) == ("documents", 10, 1000)

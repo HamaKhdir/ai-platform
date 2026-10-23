@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_tenant_id, require_admin
+from app.api.deps import get_current_tenant_id, get_documents_limiter, require_admin
 from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
+from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.services.ingest import ingest_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -28,7 +29,18 @@ async def create_document(
     request: Request,
     session: AsyncSession = Depends(require_admin),
     tenant_id: uuid.UUID = Depends(get_current_tenant_id),
+    limiter=Depends(get_documents_limiter),
 ) -> DocumentOut:
+    ip = request.client.host if request.client else "unknown"
+    try:
+        await limiter.reserve(str(tenant_id), "", ip)
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many uploads",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     embedder = request.app.state.embedder
     try:
         doc_id = await ingest_document(session, tenant_id, body.title, body.text, embedder)
