@@ -130,3 +130,11 @@
 - مافی `EXECUTE` ی هەیە بۆ `app_runtime` (نەک `PUBLIC`)؛ زیانی ئەم مافە سنووردارە چونکە تەنها token ی بەسەرچوو دەسڕێتەوە.
 - `ai_platform` گەیشتە `e3b8d52f7a40`.
 - **سنوور:** هیچ job ێک فەنکشنەکە بە خول بانگ ناکات؛ پێویستە scheduler یان ڕۆڵی تایبەتی `app_janitor`.
+
+## ١٤. RBAC
+
+- دوو ڕۆڵ هەن: `admin` و `member`؛ ستوونی `users.role` گریمانەی `member` ە و `ck_users_role_valid` لە داتابەیس دەیپارێزێت.
+- `require_admin` ڕۆڵ لە داتابەیس دەخوێنێتەوە (نەک JWT)، بۆیە گۆڕینی ڕۆڵ یەکسەر کاریگەر دەبێت.
+- `member` ← `403`؛ بەکارهێنەری نەدۆزراو یان ناچالاک ← `401`؛ بێ token ← `401`.
+- یەکەم admin بە SQL دیاری دەکرێت بە ڕۆڵی `app`: `UPDATE users SET role = 'admin' WHERE email = ...`.
+- **سنوور:** API ێک بۆ گۆڕینی ڕۆڵ نییە و تەنها یەک route ی admin هەیە (`GET /admin/users`). ڕۆڵەکان تەنها لەناو یەک tenant دا کار دەکەن؛ RLS هێشتا جیاکەرەوەی tenant ە.
