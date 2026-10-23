@@ -106,3 +106,9 @@ jobs:
             echo "pytest is installed in the image"
             exit 1
           fi
+
+      - name: Image works offline (tiktoken encoding is baked in)
+        run: |
+          out=$(docker run --rm --network none --entrypoint python ai-platform-backend:ci -c "from app.core.chunking import split; print(len(split('hello world')))")
+          echo "chunks=$out"
+          test "$out" = "1"
