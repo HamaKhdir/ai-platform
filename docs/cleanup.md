@@ -194,6 +194,6 @@
 - ناچالاککردن refresh token ەکانی بەکارهێنەر هەڵدەوەشێنێتەوە و `deny:user:{id}` (TTL ٩٠٠ چرکە) لە Redis دەنووسێت؛ `get_claims` هەم `jti` و هەم بەکارهێنەر دەپشکنێت. دووبارە چالاککردن کلیلەکە دەسڕێتەوە.
 - Redis مردوو لە `PATCH` ← `503` و DB rollback دەبێت (تێست: `is_active` هەر `true` ماوە).
 - `POST` limiter ی هەیە (`admin_users`، ٢٠/١٥ خولەک بۆ هەر tenant، fail-closed) چونکە argon2id گرانە.
-- **سنوور:** `PATCH` limiter ی نییە.
+- `PATCH` یش limiter ی هەیە (`admin_patch`، ١٢٠/١٥ خولەک بۆ هەر tenant، fail-closed)، چونکە هەر گۆڕانکارییەک هەموو admin ەکان قفڵ دەکات.
 - **سنوور:** Redis بێ persistence ە؛ دوای دووبارە دەستپێکردنەوە `deny:user` دەچێت و بەکارهێنەری ناچالاک تا ١٥ خولەک دووبارە کار دەکات.
 - **سنوور:** لەسەر Compose نەپشکنراوە.
