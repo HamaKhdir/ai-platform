@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
@@ -15,7 +17,8 @@ from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
 from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
 from app.core.logging import setup_logging
-from app.db.session import admin_engine, engine
+from app.core.purge import purge_loop
+from app.db.session import SessionLocal, admin_engine, engine
 
 settings = get_settings()
 setup_logging(settings.log_level)
@@ -45,8 +48,17 @@ async def lifespan(app: FastAPI):
         socket_timeout=2,
     )
     app.state.embedder = make_embedder()
+    purge_task = None
+    if settings.purge_enabled:
+        purge_task = asyncio.create_task(
+            purge_loop(app.state.redis, SessionLocal, settings.purge_interval_seconds)
+        )
     yield
     logger.info("application shutting down")
+    if purge_task is not None:
+        purge_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await purge_task
     await app.state.redis.aclose()
     await engine.dispose()
     await admin_engine.dispose()

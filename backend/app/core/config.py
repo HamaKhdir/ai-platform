@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
     chunk_tokens: int = 500
     chunk_overlap: int = 75
+    purge_enabled: bool = True
+    purge_interval_seconds: int = 3600
     max_document_chars: int = 200_000
     embedder_provider: Literal["openai", "fake"] = "openai"
 
