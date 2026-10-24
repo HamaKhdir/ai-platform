@@ -221,3 +221,13 @@
 - **سنوور:** `FORWARDED_ALLOW_IPS` لە ژینگەی پرۆسە دەخوێندرێتەوە (Compose)، نەک `.env`؛ دەبێت هەردووکیان یەکسان بن.
 - **سنوور:** تێستەکان uvicorn تاقی دەکەنەوە؛ ئەگەر کەسێک `CMD` بگۆڕێت بۆ `--no-proxy-headers`، هیچ تێستێک نایگرێت.
 - **سنوور:** login هێشتا token لە body دەگەڕێنێتەوە و cookie یش دادەنێت (دوای cookie auth)؛ Frontend دەبێت هەرگیز body نەخوێنێتەوە.
+
+## ٢٤. cookie auth
+
+- login/refresh سێ cookie دادەنێن: `access_token` و `refresh_token` (`HttpOnly`، `SameSite=Strict`)، و `csrf_token` (بێ `HttpOnly`). `Secure` تەنها لە prod. `refresh_token` لەسەر `cookie_auth_path` (گریمانە `/auth`، لە prod `/api/auth`).
+- `get_claims`: Bearer یەکەم، دەنا cookie. ئەگەر cookie بوو، `POST/PUT/PATCH/DELETE` پێویستی بە `X-CSRF-Token` ی یەکسان بە cookie ی `csrf_token` هەیە (`compare_digest`)؛ Bearer پێویستی نییە.
+- refresh و logout لە cookie دەخوێننەوە ئەگەر body بەتاڵ بێت؛ CSRF تەنها بۆ cookie. logout هەمیشە cookie ەکان دەسڕێتەوە و `jti` ی access cookie deny دەکات.
+- refresh ی شکستخوارد بە cookie `JSONResponse(401)` ی ڕاستەوخۆ دەگەڕێنێتەوە، چونکە `raise HTTPException` `Set-Cookie` ی سڕینەوە فڕێ دەدات (بە تێست دۆزرایەوە).
+- **سنوور:** login هێشتا token لە body یش دەگەڕێنێتەوە؛ Frontend دەبێت هەرگیز نەیخوێنێتەوە، دەنا `HttpOnly` بێ بەها دەبێت.
+- **سنوور:** `cookie_auth_path` ی هەڵە (proxy) بێدەنگ refresh دەشکێنێت؛ دەبێت لە production بپشکنرێت.
+- **سنوور:** `compare_digest` بە خوێندنەوەی کۆد پارێزراوە، نەک تێست.
