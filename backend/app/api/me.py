@@ -13,6 +13,7 @@ router = APIRouter(tags=["me"])
 class MeResponse(BaseModel):
     id: uuid.UUID
     email: str
+    role: str
     is_active: bool
 
 
@@ -23,10 +24,10 @@ async def me(
 ) -> MeResponse:
     row = (
         await session.execute(
-            text("SELECT id, email, is_active FROM users WHERE id = :i"),
+            text("SELECT id, email, role, is_active FROM users WHERE id = :i"),
             {"i": user_id},
         )
     ).one_or_none()
     if row is None or not row.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
-    return MeResponse(id=row.id, email=row.email, is_active=row.is_active)
+    return MeResponse(id=row.id, email=row.email, role=row.role, is_active=row.is_active)

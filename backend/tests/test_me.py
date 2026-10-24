@@ -35,12 +35,12 @@ async def client(db_engine, redis_client):
         event.remove(Session, "after_begin", _as_runtime)
 
 
-async def _seed(db_session, active=True):
+async def _seed(db_session, active=True, role="member"):
     t1, t2 = Tenant(name="One", slug="one"), Tenant(name="Two", slug="two")
     db_session.add_all([t1, t2])
     await db_session.flush()
     u1 = User(
-        tenant_id=t1.id, email="a@x.com", is_active=active,
+        tenant_id=t1.id, email="a@x.com", is_active=active, role=role,
         password_hash=hash_password("not-a-real-password"),
     )
     u2 = User(tenant_id=t2.id, email="b@x.com", password_hash="h")
@@ -57,13 +57,13 @@ async def test_me_returns_current_user(client, db_session):
     t1, _, u1 = await _seed(db_session)
     r = await client.get("/me", headers=_auth(u1.id, t1.id))
     assert r.status_code == 200
-    assert r.json() == {"id": str(u1.id), "email": "a@x.com", "is_active": True}
+    assert r.json() == {"id": str(u1.id), "email": "a@x.com", "role": "member", "is_active": True}
 
 
 async def test_me_never_exposes_password_hash(client, db_session):
     t1, _, u1 = await _seed(db_session)
     r = await client.get("/me", headers=_auth(u1.id, t1.id))
-    assert set(r.json()) == {"id", "email", "is_active"}
+    assert set(r.json()) == {"id", "email", "role", "is_active"}
     assert "argon2" not in r.text
 
 
@@ -86,3 +86,9 @@ async def test_me_inactive_user_is_401(client, db_session):
     t1, _, u1 = await _seed(db_session, active=False)
     r = await client.get("/me", headers=_auth(u1.id, t1.id))
     assert r.status_code == 401
+
+
+async def test_me_returns_admin_role(client, db_session):
+    t1, _, u1 = await _seed(db_session, role="admin")
+    r = await client.get("/me", headers=_auth(u1.id, t1.id))
+    assert r.json()["role"] == "admin"
