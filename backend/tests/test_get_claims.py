@@ -97,3 +97,68 @@ async def test_allowing_user_again_restores_access(client, redis_client):
     assert (await client.get("/who", headers=_h(t))).status_code == 401
     await allow_user(redis_client, UID)
     assert (await client.get("/who", headers=_h(t))).status_code == 200
+
+
+@pytest_asyncio.fixture
+async def cookie_client(redis_client):
+    app = _app(redis_client)
+
+    @app.post("/act")
+    async def act(c: Claims = Depends(get_claims)):
+        return {"sub": str(c.user_id)}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        yield c
+
+
+def _cookies(token, csrf="csrf-value-123"):
+    return {"Cookie": f"access_token={token}; csrf_token={csrf}"}
+
+
+async def test_cookie_get_needs_no_csrf(cookie_client):
+    t = create_access_token(UID, TID)
+    r = await cookie_client.get("/who", headers=_cookies(t))
+    assert r.status_code == 200
+
+
+async def test_cookie_post_without_csrf_header_is_403(cookie_client):
+    t = create_access_token(UID, TID)
+    r = await cookie_client.post("/act", headers=_cookies(t))
+    assert r.status_code == 403
+
+
+async def test_cookie_post_with_wrong_csrf_header_is_403(cookie_client):
+    t = create_access_token(UID, TID)
+    r = await cookie_client.post("/act", headers={**_cookies(t), "X-CSRF-Token": "other"})
+    assert r.status_code == 403
+
+
+async def test_cookie_post_with_matching_csrf_is_200(cookie_client):
+    t = create_access_token(UID, TID)
+    r = await cookie_client.post("/act", headers={**_cookies(t), "X-CSRF-Token": "csrf-value-123"})
+    assert r.status_code == 200
+
+
+async def test_bearer_post_needs_no_csrf(cookie_client):
+    t = create_access_token(UID, TID)
+    assert (await cookie_client.post("/act", headers=_h(t))).status_code == 200
+
+
+async def test_bearer_wins_over_cookie(cookie_client):
+    good = create_access_token(UID, TID)
+    r = await cookie_client.get("/who", headers={**_h(good), **_cookies("garbage")})
+    assert r.status_code == 200
+
+
+async def test_missing_cookie_is_401(cookie_client):
+    assert (await cookie_client.get("/who")).status_code == 401
+    assert (await cookie_client.get("/who", headers={"Cookie": "access_token="})).status_code == 401
+
+
+async def test_cookie_token_is_checked_against_denylist(cookie_client, redis_client):
+    from app.core.denylist import deny_user
+
+    t = create_access_token(UID, TID)
+    await deny_user(redis_client, UID)
+    r = await cookie_client.get("/who", headers=_cookies(t))
+    assert r.status_code == 401

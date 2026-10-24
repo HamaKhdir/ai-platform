@@ -6,11 +6,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.cookies import ACCESS, CSRF, csrf_ok
 from app.core.denylist import DenylistUnavailable, is_denied, is_user_denied
 from app.core.security import Claims, TokenError, decode_claims
 from app.db.session import SessionLocal
 
 _bearer = HTTPBearer(auto_error=False)
+_UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def get_session_factory() -> async_sessionmaker[AsyncSession]:
@@ -21,10 +23,20 @@ async def get_claims(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> Claims:
-    if credentials is None:
+    if credentials is not None:
+        raw: str | None = credentials.credentials
+        from_cookie = False
+    else:
+        raw = request.cookies.get(ACCESS)
+        from_cookie = True
+    if not raw:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    if from_cookie and request.method in _UNSAFE and not csrf_ok(
+        request.cookies.get(CSRF), request.headers.get("X-CSRF-Token")
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "csrf check failed")
     try:
-        claims = decode_claims(credentials.credentials)
+        claims = decode_claims(raw)
     except TokenError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
     try:
