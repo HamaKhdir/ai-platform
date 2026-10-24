@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.denylist import DenylistUnavailable, is_denied
+from app.core.denylist import DenylistUnavailable, is_denied, is_user_denied
 from app.core.security import Claims, TokenError, decode_claims
 from app.db.session import SessionLocal
 
@@ -28,7 +28,8 @@ async def get_claims(
     except TokenError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
     try:
-        denied = await is_denied(request.app.state.redis, claims.jti)
+        redis = request.app.state.redis
+        denied = await is_denied(redis, claims.jti) or await is_user_denied(redis, claims.user_id)
     except DenylistUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     if denied:

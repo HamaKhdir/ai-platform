@@ -150,3 +150,46 @@ async def test_redis_down_blocks_create_with_503(app_client, db_session):
     r = await c.post("/admin/users", json={"email": "n@x.com", "password": PW}, headers=h)
     assert r.status_code == 503
     await dead.aclose()
+
+
+async def test_deactivated_user_loses_access_and_can_be_restored(app_client, db_session):
+    from app.core.denylist import is_user_denied
+
+    app, c = app_client
+    t, me, _ = await seed(db_session)
+    uid = await _make_member(c, t, me)
+    r = await c.patch(f"/admin/users/{uid}", json={"is_active": False}, headers=auth(me, t))
+    assert r.status_code == 200
+    import uuid as _uuid
+    assert await is_user_denied(app.state.redis, _uuid.UUID(uid)) is True
+    r = await c.patch(f"/admin/users/{uid}", json={"is_active": True}, headers=auth(me, t))
+    assert r.status_code == 200
+    assert await is_user_denied(app.state.redis, _uuid.UUID(uid)) is False
+
+
+async def test_redis_down_on_patch_is_503_and_db_unchanged(app_client, db_session):
+    from redis.asyncio import Redis
+
+    app, c = app_client
+    t, me, _ = await seed(db_session)
+    uid = await _make_member(c, t, me)
+    live = app.state.redis
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    h = auth(me, t)
+    try:
+        # get_claims must still pass, so only the PATCH-time redis is dead
+        from app.api import admin as admin_mod
+        orig = admin_mod.deny_user
+
+        async def failing(_client, user_id, *a, **k):
+            return await orig(dead, user_id)
+
+        admin_mod.deny_user = failing
+        r = await c.patch(f"/admin/users/{uid}", json={"is_active": False}, headers=h)
+    finally:
+        admin_mod.deny_user = orig
+        await dead.aclose()
+        app.state.redis = live
+    assert r.status_code == 503
+    q = text("SELECT is_active FROM users WHERE email = 'm@x.com'")
+    assert (await db_session.execute(q)).scalar_one() is True

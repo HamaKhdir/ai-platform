@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_admin_users_limiter, get_current_tenant_id, require_admin
+from app.core.denylist import DenylistUnavailable, allow_user, deny_user
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.services.users import UserError, create_user, update_user
 
@@ -81,9 +82,18 @@ async def add_user(
 async def patch_user(
     user_id: uuid.UUID,
     body: UserPatch,
+    request: Request,
     session: AsyncSession = Depends(require_admin),
 ) -> UserOut:
     try:
-        return _out(await update_user(session, user_id, body.role, body.is_active))
+        user = await update_user(session, user_id, body.role, body.is_active)
     except UserError as exc:
         raise _http(exc) from None
+    try:
+        if body.is_active is False:
+            await deny_user(request.app.state.redis, user.id)
+        elif body.is_active is True:
+            await allow_user(request.app.state.redis, user.id)
+    except DenylistUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
+    return _out(user)

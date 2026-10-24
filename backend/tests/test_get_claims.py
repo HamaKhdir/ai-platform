@@ -69,3 +69,31 @@ async def test_no_token_is_401(client):
 
 async def test_garbage_token_is_401(client):
     assert (await client.get("/who", headers=_h("not-a-token"))).status_code == 401
+
+
+async def test_denied_user_is_401_for_all_their_tokens(client, redis_client):
+    from app.core.denylist import deny_user
+
+    a, b = create_access_token(UID, TID), create_access_token(UID, TID)
+    assert (await client.get("/who", headers=_h(a))).status_code == 200
+    await deny_user(redis_client, UID)
+    assert (await client.get("/who", headers=_h(a))).status_code == 401
+    assert (await client.get("/who", headers=_h(b))).status_code == 401
+
+
+async def test_denied_user_does_not_affect_other_users(client, redis_client):
+    from app.core.denylist import deny_user
+
+    await deny_user(redis_client, UID)
+    other = create_access_token(uuid.uuid4(), TID)
+    assert (await client.get("/who", headers=_h(other))).status_code == 200
+
+
+async def test_allowing_user_again_restores_access(client, redis_client):
+    from app.core.denylist import allow_user, deny_user
+
+    t = create_access_token(UID, TID)
+    await deny_user(redis_client, UID)
+    assert (await client.get("/who", headers=_h(t))).status_code == 401
+    await allow_user(redis_client, UID)
+    assert (await client.get("/who", headers=_h(t))).status_code == 200
