@@ -17,6 +17,7 @@ from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
 from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
 from app.core.logging import setup_logging
+from app.core.middleware import RequestIdMiddleware
 from app.core.purge import purge_loop
 from app.db.session import SessionLocal, admin_engine, engine
 
@@ -65,6 +66,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Platform API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(RequestIdMiddleware)
 
 app.include_router(health_router)
 app.include_router(auth_router)
