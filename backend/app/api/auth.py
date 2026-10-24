@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import get_limiter, get_session_factory
+from app.core.cookies import set_auth_cookies
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.core.refresh import issue
 from app.core.security import (
@@ -63,6 +64,7 @@ async def _find_user(session: AsyncSession, slug: str, email: str):
 async def login(
     body: LoginRequest,
     request: Request,
+    response: Response,
     factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
     limiter=Depends(get_limiter),
 ) -> LoginResponse:
@@ -103,4 +105,5 @@ async def login(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     if token is None or refresh_raw is None:
         raise _invalid()
+    set_auth_cookies(response, token, refresh_raw)
     return LoginResponse(access_token=token, refresh_token=refresh_raw)

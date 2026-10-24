@@ -246,3 +246,39 @@ async def test_failed_login_issues_no_refresh_token(client, db_session):
     assert r.status_code == 401
     n = (await db_session.execute(text("SELECT count(*) FROM refresh_tokens"))).scalar_one()
     assert n == 0
+
+
+def _set_cookies(r):
+    return {h.split("=", 1)[0]: h.lower() for h in r.headers.get_list("set-cookie")}
+
+
+async def test_login_sets_three_auth_cookies(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body())
+    c = _set_cookies(r)
+    assert set(c) == {"access_token", "refresh_token", "csrf_token"}
+    assert "httponly" in c["access_token"] and "httponly" in c["refresh_token"]
+    assert "httponly" not in c["csrf_token"]
+    assert all("samesite=strict" in v for v in c.values())
+
+
+async def test_login_body_still_has_tokens(client, db_session):
+    await _seed(db_session)
+    j = (await client.post("/auth/login", json=_body())).json()
+    assert j["access_token"] and j["refresh_token"]
+
+
+async def test_cookie_value_matches_body(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body())
+    j = r.json()
+    c = _set_cookies(r)
+    assert c["access_token"].startswith(f"access_token={j['access_token']}".lower())
+    assert c["refresh_token"].startswith(f"refresh_token={j['refresh_token']}".lower())
+
+
+async def test_failed_login_sets_no_cookies(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body(password="wrong-password-123"))
+    assert r.status_code == 401
+    assert r.headers.get_list("set-cookie") == []
