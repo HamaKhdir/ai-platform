@@ -25,3 +25,6 @@ pgdata/
 .vscode/
 .idea/
 .DS_Store
+
+# database dumps contain customer data
+backups/
