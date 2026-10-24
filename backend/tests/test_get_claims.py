@@ -1,0 +1,71 @@
+import time
+import uuid
+
+import pytest_asyncio
+from fastapi import Depends, FastAPI
+from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
+
+from app.api.deps import get_claims
+from app.core.denylist import deny
+from app.core.security import Claims, create_access_token, decode_claims
+
+UID, TID = uuid.uuid4(), uuid.uuid4()
+
+
+def _app(redis):
+    app = FastAPI()
+    app.state.redis = redis
+
+    @app.get("/who")
+    async def who(c: Claims = Depends(get_claims)):
+        return {"sub": str(c.user_id), "jti": c.jti}
+
+    return app
+
+
+def _h(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest_asyncio.fixture
+async def client(redis_client):
+    async with AsyncClient(transport=ASGITransport(app=_app(redis_client)), base_url="http://t") as c:
+        yield c
+
+
+async def test_valid_token_returns_claims(client):
+    t = create_access_token(UID, TID)
+    r = await client.get("/who", headers=_h(t))
+    assert r.status_code == 200
+    assert r.json() == {"sub": str(UID), "jti": decode_claims(t).jti}
+
+
+async def test_denied_jti_is_401(client, redis_client):
+    t = create_access_token(UID, TID)
+    c = decode_claims(t)
+    await deny(redis_client, c.jti, int(time.time()) + 600)
+    assert (await client.get("/who", headers=_h(t))).status_code == 401
+
+
+async def test_other_token_not_affected_by_deny(client, redis_client):
+    a, b = create_access_token(UID, TID), create_access_token(UID, TID)
+    await deny(redis_client, decode_claims(a).jti, int(time.time()) + 600)
+    assert (await client.get("/who", headers=_h(a))).status_code == 401
+    assert (await client.get("/who", headers=_h(b))).status_code == 200
+
+
+async def test_redis_down_is_503():
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    async with AsyncClient(transport=ASGITransport(app=_app(dead)), base_url="http://t") as c:
+        r = await c.get("/who", headers=_h(create_access_token(UID, TID)))
+    assert r.status_code == 503
+    await dead.aclose()
+
+
+async def test_no_token_is_401(client):
+    assert (await client.get("/who")).status_code == 401
+
+
+async def test_garbage_token_is_401(client):
+    assert (await client.get("/who", headers=_h("not-a-token"))).status_code == 401

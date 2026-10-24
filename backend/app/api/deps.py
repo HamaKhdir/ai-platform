@@ -6,7 +6,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.security import TokenError, decode_access_token
+from app.core.denylist import DenylistUnavailable, is_denied
+from app.core.security import Claims, TokenError, decode_access_token, decode_claims
 from app.db.session import SessionLocal
 
 _bearer = HTTPBearer(auto_error=False)
@@ -34,6 +35,25 @@ async def get_tenant_session(
                 {"t": str(tenant_id)},
             )
             yield session
+
+
+async def get_claims(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> Claims:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    try:
+        claims = decode_claims(credentials.credentials)
+    except TokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
+    try:
+        denied = await is_denied(request.app.state.redis, claims.jti)
+    except DenylistUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
+    if denied:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+    return claims
 
 
 def get_current_user_id(
