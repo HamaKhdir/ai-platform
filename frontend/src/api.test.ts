@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, readCookie, request } from './api'
+
+const ok = (body: unknown = {}, status = 200) =>
+  Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status }))
+
+describe('api.request', () => {
+  const fetchMock = vi.fn()
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'csrf_token=abc123; path=/'
+  })
+  afterEach(() => {
+    fetchMock.mockReset()
+    vi.unstubAllGlobals()
+    document.cookie = 'csrf_token=; path=/; max-age=0'
+  })
+
+  it('sends csrf header on unsafe methods only', async () => {
+    fetchMock.mockImplementation(() => ok())
+    await request('POST', '/documents', { a: 1 })
+    await request('GET', '/me')
+    expect(fetchMock.mock.calls[0][1].headers['X-CSRF-Token']).toBe('abc123')
+    expect(fetchMock.mock.calls[1][1].headers['X-CSRF-Token']).toBeUndefined()
+  })
+
+  it('uses same-origin credentials and the /api prefix', async () => {
+    fetchMock.mockImplementation(() => ok())
+    await request('GET', '/me')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/me')
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('same-origin')
+  })
+
+  it('never sends an Authorization header', async () => {
+    fetchMock.mockImplementation(() => ok())
+    await request('POST', '/auth/login', { x: 1 })
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  })
+
+  it('maps 401 and 503 to ApiError with safe messages', async () => {
+    fetchMock.mockImplementationOnce(() => ok({ detail: 'secret server text' }, 401))
+    await expect(request('GET', '/me')).rejects.toMatchObject({ status: 401, message: 'Not authenticated' })
+    fetchMock.mockImplementationOnce(() => ok({ detail: 'redis down' }, 503))
+    const err = await request('GET', '/me').catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    if (err instanceof ApiError) {
+      expect(err.message).toBe('Service temporarily unavailable')
+      expect(err.status).toBe(503)
+    }
+  })
+
+  it('never exposes server error text on other failures', async () => {
+    fetchMock.mockImplementationOnce(() => ok({ detail: 'SQL: select * from users' }, 500))
+    const err = await request('GET', '/me').catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    if (err instanceof ApiError) {
+      expect(err.status).toBe(500)
+      expect(err.message).toBe('Request failed (500)')
+      expect(err.message).not.toContain('SQL')
+    }
+  })
+
+  it('returns null on 204', async () => {
+    fetchMock.mockImplementation(() => ok(null, 204))
+    expect(await request('POST', '/auth/logout', {})).toBeNull()
+  })
+
+  it('readCookie returns null when missing', () => {
+    expect(readCookie('nope')).toBeNull()
+  })
+})
