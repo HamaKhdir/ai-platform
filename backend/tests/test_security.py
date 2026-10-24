@@ -156,3 +156,20 @@ def test_decode_claims_rejects_garbage():
 
     with pytest.raises(TokenError):
         decode_claims("not-a-token")
+
+
+def test_wrong_algorithm_token_is_rejected():
+    import time
+
+    import jwt
+
+    from app.core.security import decode_claims
+
+    now = int(time.time())
+    payload = {"sub": str(UID), "tid": str(TID), "jti": "x", "iat": now, "exp": now + 600}
+    from app.core.config import get_settings
+
+    secret = get_settings().jwt_secret.get_secret_value()
+    token = jwt.encode(payload, secret, algorithm="HS512")
+    with pytest.raises(TokenError):
+        decode_claims(token)
