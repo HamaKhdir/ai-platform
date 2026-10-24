@@ -78,3 +78,10 @@ async def revoke_family(session: AsyncSession, family_id: uuid.UUID) -> None:
         text("UPDATE refresh_tokens SET revoked_at = now() "
              "WHERE family_id = :f AND revoked_at IS NULL"),
         {"f": family_id})
+
+
+async def revoke_all_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    await session.execute(
+        text("UPDATE refresh_tokens SET revoked_at = now() "
+             "WHERE user_id = :u AND revoked_at IS NULL"),
+        {"u": user_id})
