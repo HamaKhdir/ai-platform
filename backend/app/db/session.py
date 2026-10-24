@@ -15,6 +15,7 @@ engine = create_async_engine(
     pool_timeout=30,
     pool_recycle=1800,
     pool_pre_ping=True,
+    hide_parameters=True,
 )
 
 SessionLocal = async_sessionmaker(
@@ -29,4 +30,5 @@ admin_engine = create_async_engine(
     pool_size=2,
     max_overflow=2,
     pool_pre_ping=True,
+    hide_parameters=True,
 )
