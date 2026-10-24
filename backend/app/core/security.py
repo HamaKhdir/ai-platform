@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -58,16 +59,30 @@ def create_access_token(
     return jwt.encode(payload, secret, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> tuple[uuid.UUID, uuid.UUID]:
-    """(user_id, tenant_id) دەگەڕێنێتەوە، یان TokenError."""
+@dataclass(frozen=True)
+class Claims:
+    user_id: uuid.UUID
+    tenant_id: uuid.UUID
+    jti: str
+    exp: int
+
+
+def decode_claims(token: str) -> Claims:
+    """Claims ی ڕاستکراوە دەگەڕێنێتەوە، یان TokenError."""
     secret = get_settings().jwt_secret.get_secret_value()
     try:
-        claims = jwt.decode(
+        c = jwt.decode(
             token,
             secret,
             algorithms=[ALGORITHM],
             options={"require": _REQUIRED_CLAIMS},
         )
-        return uuid.UUID(claims["sub"]), uuid.UUID(claims["tid"])
+        return Claims(uuid.UUID(c["sub"]), uuid.UUID(c["tid"]), str(c["jti"]), int(c["exp"]))
     except (jwt.PyJWTError, ValueError, KeyError, TypeError) as exc:
         raise TokenError("invalid token") from exc
+
+
+def decode_access_token(token: str) -> tuple[uuid.UUID, uuid.UUID]:
+    """(user_id, tenant_id) دەگەڕێنێتەوە، یان TokenError."""
+    c = decode_claims(token)
+    return c.user_id, c.tenant_id

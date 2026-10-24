@@ -130,3 +130,29 @@ def test_non_uuid_subject_is_rejected():
 def test_garbage_is_rejected():
     with pytest.raises(TokenError):
         decode_access_token("not-a-token")
+
+
+def test_decode_claims_returns_jti_and_exp():
+    import time
+
+    from app.core.security import decode_claims
+
+    c = decode_claims(create_access_token(UID, TID))
+    assert (c.user_id, c.tenant_id) == (UID, TID)
+    assert c.jti
+    assert c.exp > time.time()
+
+
+def test_decode_claims_gives_unique_jti_per_token():
+    from app.core.security import decode_claims
+
+    a = decode_claims(create_access_token(UID, TID))
+    b = decode_claims(create_access_token(UID, TID))
+    assert a.jti != b.jti
+
+
+def test_decode_claims_rejects_garbage():
+    from app.core.security import decode_claims
+
+    with pytest.raises(TokenError):
+        decode_claims("not-a-token")
