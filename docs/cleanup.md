@@ -186,3 +186,14 @@
 - پشکنراوە لەسەر `ai_platform`: tenant و admin دروست بوون و پاشان سڕانەوە.
 - **سنوور:** API ی گۆڕینی ڕۆڵ و زیادکردنی بەکارهێنەری دووەم نییە؛ ئێستا بە SQL.
 - **سنوور:** `slug` دوای دروستکردن ناگۆڕدرێت (لە login دا بەکاردێت).
+
+## ٢٠. بەڕێوەبردنی بەکارهێنەر
+
+- `POST /admin/users` و `PATCH /admin/users/{id}` تەنها بۆ admin (`require_admin`)؛ `tenant_id` هەمیشە لە token دێت، هەرگیز لە داواکاری؛ RLS `WITH CHECK` دووەم پاسەوانە.
+- admin ی چالاکی کۆتایی ناتوانێت خۆی دابگرێت یان ببێت بە member (`409`)؛ هەموو admin ە چالاکەکان بە `ORDER BY id FOR UPDATE` قفڵ دەکرێن، بۆ ئەوەی deadlock و race نەبێت (بە تێستی دوو-connection پشتڕاستکراوە).
+- ناچالاککردن refresh token ەکانی بەکارهێنەر هەڵدەوەشێنێتەوە و `deny:user:{id}` (TTL ٩٠٠ چرکە) لە Redis دەنووسێت؛ `get_claims` هەم `jti` و هەم بەکارهێنەر دەپشکنێت. دووبارە چالاککردن کلیلەکە دەسڕێتەوە.
+- Redis مردوو لە `PATCH` ← `503` و DB rollback دەبێت (تێست: `is_active` هەر `true` ماوە).
+- `POST` limiter ی هەیە (`admin_users`، ٢٠/١٥ خولەک بۆ هەر tenant، fail-closed) چونکە argon2id گرانە.
+- **سنوور:** `PATCH` limiter ی نییە.
+- **سنوور:** Redis بێ persistence ە؛ دوای دووبارە دەستپێکردنەوە `deny:user` دەچێت و بەکارهێنەری ناچالاک تا ١٥ خولەک دووبارە کار دەکات.
+- **سنوور:** لەسەر Compose نەپشکنراوە.
