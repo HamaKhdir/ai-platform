@@ -3,6 +3,7 @@ from sqlalchemy import text
 
 from app.core.refresh import REUSED, find_owner, hash_token, issue, rotate
 from app.models import Tenant, User
+from tests.conftest import TRUNCATE_ALL
 
 
 async def _setup(s):
@@ -93,7 +94,7 @@ async def test_concurrent_rotate_yields_exactly_one_new_token(db_engine):
     from sqlalchemy.ext.asyncio import AsyncSession
 
     async with AsyncSession(db_engine, expire_on_commit=False) as s:
-        await s.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await s.execute(text(TRUNCATE_ALL))
         t, u = await _setup(s)
         raw = await issue(s, u.id, t.id)
         await s.commit()
@@ -109,5 +110,5 @@ async def test_concurrent_rotate_yields_exactly_one_new_token(db_engine):
     news = [r for r in results if isinstance(r, str)]
     assert len(news) == 1
     async with AsyncSession(db_engine) as s:
-        await s.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await s.execute(text(TRUNCATE_ALL))
         await s.commit()

@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.models import RefreshToken, Tenant, User
+from tests.conftest import TRUNCATE_ALL
 
 
 async def _seed(session):
@@ -90,7 +91,7 @@ async def test_app_runtime_can_delete_only_its_own_tokens(db_session):
 
 async def test_empty_setting_on_same_connection_sees_no_tokens(db_engine):
     async with db_engine.connect() as conn:
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()
         async with conn.begin():
             tid = (await conn.execute(text(
@@ -113,5 +114,5 @@ async def test_empty_setting_on_same_connection_sees_no_tokens(db_engine):
             assert raw == ""
             await conn.execute(text("SET LOCAL ROLE app_runtime"))
             assert (await conn.execute(text("SELECT count(*) FROM refresh_tokens"))).scalar_one() == 0
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()

@@ -1,6 +1,7 @@
 from sqlalchemy import text
 
 from app.models import Chunk, Document, Tenant
+from tests.conftest import TRUNCATE_ALL
 
 DIM = 1536
 
@@ -103,7 +104,7 @@ async def test_exact_search_small_tenant_finds_all_own(db_session):
 
 async def test_empty_setting_on_same_connection_sees_no_chunks(db_engine):
     async with db_engine.connect() as conn:
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()
         async with conn.begin():
             tid = (await conn.execute(text(
@@ -127,5 +128,5 @@ async def test_empty_setting_on_same_connection_sees_no_chunks(db_engine):
             assert raw == ""
             await conn.execute(text("SET LOCAL ROLE app_runtime"))
             assert (await conn.execute(text("SELECT count(*) FROM chunks"))).scalar_one() == 0
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()

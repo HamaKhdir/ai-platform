@@ -17,6 +17,8 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 
+TRUNCATE_ALL = "TRUNCATE chunks, documents, refresh_tokens, users, tenants"
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _require_test_database():
@@ -39,7 +41,7 @@ async def _truncate_tenants(engine: AsyncEngine) -> None:
                 "its name must end with '_test'",
                 returncode=2,
             )
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
 
 
 @pytest_asyncio.fixture

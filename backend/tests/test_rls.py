@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.models import Tenant, User
+from tests.conftest import TRUNCATE_ALL
 
 
 async def _seed(session):
@@ -176,7 +177,7 @@ async def test_empty_setting_on_same_connection_sees_nothing(db_engine):
     SAME connection becomes an empty string, not NULL. The policy must treat
     that as no tenant (NULLIF) instead of failing with invalid uuid syntax."""
     async with db_engine.connect() as conn:
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()
 
         async with conn.begin():
@@ -209,5 +210,5 @@ async def test_empty_setting_on_same_connection_sees_nothing(db_engine):
             seen = (await conn.execute(text("SELECT count(*) FROM users"))).scalar_one()
             assert seen == 0
 
-        await conn.execute(text("TRUNCATE chunks, documents, refresh_tokens, users, tenants"))
+        await conn.execute(text(TRUNCATE_ALL))
         await conn.commit()
