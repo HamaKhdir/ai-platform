@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     max_document_chars: int = 200_000
     embedder_provider: Literal["openai", "fake"] = "openai"
     forwarded_allow_ips: str = "127.0.0.1"
+    cookie_auth_path: str = "/auth"
+    access_cookie_max_age: int = 900
+    refresh_cookie_max_age: int = 2_592_000
 
     jwt_secret: SecretStr
 
@@ -50,6 +53,10 @@ class Settings(BaseSettings):
     def _validate_settings(self) -> "Settings":
         if self.app_env == "prod" and self.embedder_provider == "fake":
             raise ValueError("embedder_provider=fake is not allowed in prod")
+        if not self.cookie_auth_path.startswith("/") or (
+            len(self.cookie_auth_path) > 1 and self.cookie_auth_path.endswith("/")
+        ):
+            raise ValueError("cookie_auth_path must start with / and not end with /")
         import ipaddress
 
         for item in (h.strip() for h in self.forwarded_allow_ips.split(",")):

@@ -122,3 +122,19 @@ def test_malformed_forwarded_ips_rejected(bad):
 
 def test_list_and_cidr_forwarded_ips_accepted():
     _settings(app_env="prod", forwarded_allow_ips="10.0.0.0/8, 127.0.0.1")
+
+
+def test_cookie_defaults():
+    s = _settings()
+    assert (s.cookie_auth_path, s.access_cookie_max_age, s.refresh_cookie_max_age) == (
+        "/auth", 900, 2_592_000)
+
+
+def test_cookie_auth_path_accepts_prefixed_path():
+    assert _settings(cookie_auth_path="/api/auth").cookie_auth_path == "/api/auth"
+
+
+@pytest.mark.parametrize("bad", ["auth", "/auth/", "api/auth", ""])
+def test_cookie_auth_path_rejects_bad_values(bad):
+    with pytest.raises(ValidationError):
+        _settings(cookie_auth_path=bad)
