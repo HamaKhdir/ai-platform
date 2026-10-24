@@ -193,3 +193,47 @@ async def test_redis_down_on_patch_is_503_and_db_unchanged(app_client, db_sessio
     assert r.status_code == 503
     q = text("SELECT is_active FROM users WHERE email = 'm@x.com'")
     assert (await db_session.execute(q)).scalar_one() is True
+
+
+async def test_patch_limit_is_429(app_client, db_session):
+    from app.api.deps import get_admin_patch_limiter
+
+    app, c = app_client
+    t, me, _ = await seed(db_session)
+    uid = await _make_member(c, t, me)
+    app.dependency_overrides[get_admin_patch_limiter] = (
+        lambda: RateLimiter(app.state.redis, "admin_patch", ip_limit=1000, pair_limit=3)
+    )
+    h = auth(me, t)
+    for _ in range(3):
+        assert (await c.patch(f"/admin/users/{uid}", json={"role": "member"}, headers=h)).status_code == 200
+    r = await c.patch(f"/admin/users/{uid}", json={"role": "member"}, headers=h)
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+
+
+async def test_patch_redis_down_is_503(app_client, db_session):
+    from redis.asyncio import Redis
+
+    from app.api.deps import get_admin_patch_limiter
+
+    app, c = app_client
+    t, me, _ = await seed(db_session)
+    uid = await _make_member(c, t, me)
+    dead = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    app.dependency_overrides[get_admin_patch_limiter] = (
+        lambda: RateLimiter(dead, "admin_patch", ip_limit=1000, pair_limit=120)
+    )
+    r = await c.patch(f"/admin/users/{uid}", json={"role": "member"}, headers=auth(me, t))
+    assert r.status_code == 503
+    await dead.aclose()
+
+
+def test_patch_limiter_has_expected_limits():
+    from types import SimpleNamespace
+
+    from app.api.deps import get_admin_patch_limiter
+
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(redis=object())))
+    lim = get_admin_patch_limiter(req)
+    assert (lim._name, lim._pair_limit, lim._ip_limit) == ("admin_patch", 120, 1000)

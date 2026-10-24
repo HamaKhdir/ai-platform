@@ -100,3 +100,9 @@ def get_admin_users_limiter(request: Request):
     from app.core.rate_limit import RateLimiter
 
     return RateLimiter(request.app.state.redis, "admin_users", ip_limit=1000, pair_limit=20)
+
+
+def get_admin_patch_limiter(request: Request):
+    from app.core.rate_limit import RateLimiter
+
+    return RateLimiter(request.app.state.redis, "admin_patch", ip_limit=1000, pair_limit=120)

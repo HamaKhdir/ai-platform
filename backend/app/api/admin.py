@@ -5,7 +5,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_admin_users_limiter, get_current_tenant_id, require_admin
+from app.api.deps import (
+    get_admin_patch_limiter,
+    get_admin_users_limiter,
+    get_current_tenant_id,
+    require_admin,
+)
 from app.core.denylist import DenylistUnavailable, allow_user, deny_user
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.services.users import UserError, create_user, update_user
@@ -84,7 +89,19 @@ async def patch_user(
     body: UserPatch,
     request: Request,
     session: AsyncSession = Depends(require_admin),
+    tenant_id: uuid.UUID = Depends(get_current_tenant_id),
+    limiter=Depends(get_admin_patch_limiter),
 ) -> UserOut:
+    ip = request.client.host if request.client else "unknown"
+    try:
+        await limiter.reserve(str(tenant_id), "", ip)
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many requests",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     try:
         user = await update_user(session, user_id, body.role, body.is_active)
     except UserError as exc:
