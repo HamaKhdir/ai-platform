@@ -231,3 +231,15 @@
 - **سنوور:** login هێشتا token لە body یش دەگەڕێنێتەوە؛ Frontend دەبێت هەرگیز نەیخوێنێتەوە، دەنا `HttpOnly` بێ بەها دەبێت.
 - **سنوور:** `cookie_auth_path` ی هەڵە (proxy) بێدەنگ refresh دەشکێنێت؛ دەبێت لە production بپشکنرێت.
 - **سنوور:** `compare_digest` بە خوێندنەوەی کۆد پارێزراوە، نەک تێست.
+
+## ٢٥. load test ی گەڕان
+
+- داتا: tenant ی `big` بە ١٠٠٠٠٠ پارچە و ٢٠ tenant ی بچووک بە ٢٠٠، vectorی هەڕەمەکی ١٥٣٦ ڕەهەند؛ داتابەیسی جیا (سڕایەوە).
+- **exact** (بێ ئیندێکسی vector): `big` ≈ ٦٩٧ ms (Parallel Seq Scan)، `small5` ≈ ٢.٣ ms (Index Scan لەسەر `ix_chunks_tenant_id`)؛ recall ١٠٠٪. گەشە هێڵییە: ≈ ٣.٥ چرکە بۆ ٥٠٠ هەزار.
+- **HNSW** (`vector_cosine_ops`): دروستکردن ٧ خولەک بۆ ١٠٤ هەزار vector، ٨١٣ MB (٥١٢ MB `maintenance_work_mem`، parallel ڕاگیراو چونکە `/dev/shm` ی Docker (٦٤ MB) بەس نەبوو؛ بۆ production `shm_size` پێویستە).
+- پێوانەی recall: `big` لە ١٠ دا ٣ (ef 40)، ١٠ (ef 100)، ٥ (ef 400)، ٧ (ef 1000)، `small5` ١٠ لە ١٠ (planner خۆی ئیندێکسی `tenant_id` هەڵبژارد).
+- **بڕیار:** HNSW زیاد نەکرا؛ exact بۆ قۆناغی ئێستا بەسە.
+- **سنوور:** ئەنجامی recall ناتەبایە (ef بەرز نەبووە باشتر) و دەرەنجامی نییە: یەک پرسیار تەنها، داتای هەڕەمەکی (curse of dimensionality) و embeddingی ڕاستەقینە جیاوازە. ناتوانرێت لەسەر HNSW هیچ بڕیارێک لەم داتایە بدرێت.
+- **سنوور:** ڕەفتاری planner بۆ tenant ی بچووک بە ئامارەوە بەستراوە و پێشبینیکراو نییە.
+- **دووبارە پێوانە بکە** کاتێک tenant ێک ≳ ٣٠٠ هەزار پارچەی هەبوو: ١٠٠+ پرسیار، داتای ڕاستەقینە، `hnsw.iterative_scan`.
+- ژمارەکان لەسەر ماکی گەشەپێدانن، نەک Azure.
