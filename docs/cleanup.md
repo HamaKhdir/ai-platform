@@ -243,3 +243,14 @@
 - **سنوور:** ڕەفتاری planner بۆ tenant ی بچووک بە ئامارەوە بەستراوە و پێشبینیکراو نییە.
 - **دووبارە پێوانە بکە** کاتێک tenant ێک ≳ ٣٠٠ هەزار پارچەی هەبوو: ١٠٠+ پرسیار، داتای ڕاستەقینە، `hnsw.iterative_scan`.
 - ژمارەکان لەسەر ماکی گەشەپێدانن، نەک Azure.
+
+## ٢٦. Caddy، TLS و prod
+
+- `docker-compose.proxy.yml` + `deploy/Caddyfile`: Caddy لەسەر `https://localhost:8443` (`tls internal`)، `/api/*` بۆ backend بە لابردنی پێشگر، و `X-Forwarded-For` دەنووسێتەوە.
+- network ی `app_net` (`172.28.0.0/16`)؛ backend `FORWARDED_ALLOW_IPS=172.28.0.0/16` و `COOKIE_AUTH_PATH=/api/auth`؛ Postgres `shm_size: 1gb`.
+- پشکنراوە لەگەڵ `APP_ENV=prod`: ئەپ دەستی پێکرد؛ `fake` لە prod ڕەتکرایەوە؛ login بە Caddy سێ cookie بە `Secure`؛ `X-Forwarded-For: 6.6.6.6` ی ساختە پشتگوێ خرا؛ refresh cookie بە `Path=/api/auth`.
+- `Caddyfile` بێ ناوی هۆست (`:8443`) بڕوانامەی TLS دروست نەکرد؛ دەبێت `localhost:8443` بێت.
+- **سنوور:** `172.28.0.1` gateway ی Docker Desktop ە، نەک IP ی ڕاستەقینەی کڕیار؛ لە Azure نەپشکنراوە.
+- **سنوور:** `tls internal` تەنها بۆ تاقیکردنەوەی لۆکاڵە؛ production بڕوانامەی ڕاستەقینەی پێویستە (ناوی دۆمەین).
+- **سنوور:** backend هێشتا `127.0.0.1:8001` ی بڵاوکراوەتەوە لە `docker-compose.backend.yml`؛ لە production دەبێت لابچێت.
+- **سنوور:** `.env` ی لۆکاڵ `EMBEDDER_PROVIDER=fake` ی تێدایە؛ بۆ prod دەبێت `openai` بێت.
