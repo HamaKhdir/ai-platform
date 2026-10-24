@@ -30,6 +30,7 @@ async def app_client(db_engine, redis_client):
             connection.exec_driver_sql("SET LOCAL ROLE app_runtime")
 
     app = FastAPI()
+    app.state.redis = redis_client
     app.include_router(router)
     app.state.embedder = FakeEmbedder()
     app.dependency_overrides[get_session_factory] = lambda: maker

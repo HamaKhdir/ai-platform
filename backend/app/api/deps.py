@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.denylist import DenylistUnavailable, is_denied
-from app.core.security import Claims, TokenError, decode_access_token, decode_claims
+from app.core.security import Claims, TokenError, decode_claims
 from app.db.session import SessionLocal
 
 _bearer = HTTPBearer(auto_error=False)
@@ -15,26 +15,6 @@ _bearer = HTTPBearer(auto_error=False)
 
 def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return SessionLocal
-
-
-async def get_tenant_session(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
-) -> AsyncIterator[AsyncSession]:
-    if credentials is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
-    try:
-        _user_id, tenant_id = decode_access_token(credentials.credentials)
-    except TokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
-
-    async with factory() as session:
-        async with session.begin():
-            await session.execute(
-                text("SELECT set_config('app.current_tenant', :t, true)"),
-                {"t": str(tenant_id)},
-            )
-            yield session
 
 
 async def get_claims(
@@ -56,28 +36,26 @@ async def get_claims(
     return claims
 
 
-def get_current_user_id(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> uuid.UUID:
-    if credentials is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
-    try:
-        user_id, _tenant_id = decode_access_token(credentials.credentials)
-    except TokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
-    return user_id
+async def get_tenant_session(
+    claims: Claims = Depends(get_claims),
+    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
+) -> AsyncIterator[AsyncSession]:
+    tenant_id = claims.tenant_id
+    async with factory() as session:
+        async with session.begin():
+            await session.execute(
+                text("SELECT set_config('app.current_tenant', :t, true)"),
+                {"t": str(tenant_id)},
+            )
+            yield session
 
 
-def get_current_tenant_id(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> uuid.UUID:
-    if credentials is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
-    try:
-        _user_id, tenant_id = decode_access_token(credentials.credentials)
-    except TokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated") from None
-    return tenant_id
+def get_current_user_id(claims: Claims = Depends(get_claims)) -> uuid.UUID:
+    return claims.user_id
+
+
+def get_current_tenant_id(claims: Claims = Depends(get_claims)) -> uuid.UUID:
+    return claims.tenant_id
 
 
 def get_limiter(request: Request):

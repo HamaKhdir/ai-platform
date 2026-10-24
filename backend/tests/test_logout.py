@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_refresh_limiter, get_session_factory
 from app.api.logout import router as logout_router
+from app.api.me import router as me_router
 from app.api.token_refresh import router as refresh_router
 from app.core.rate_limit import RateLimiter
 from tests.test_token_refresh import _seed
@@ -24,6 +25,8 @@ async def client(db_engine, redis_client):
             connection.exec_driver_sql("SET LOCAL ROLE app_runtime")
 
     app = FastAPI()
+    app.state.redis = redis_client
+    app.include_router(me_router)
     app.include_router(logout_router)
     app.include_router(refresh_router)
     app.dependency_overrides[get_session_factory] = lambda: maker
@@ -80,3 +83,53 @@ async def test_logout_redis_down_is_503(client, db_session):
     )
     assert (await _logout(client, raw)).status_code == 503
     await dead.aclose()
+
+
+def _bearer(u, t):
+    from app.core.security import create_access_token
+
+    return {"Authorization": f"Bearer {create_access_token(u.id, t.id)}"}
+
+
+async def test_logout_with_header_denies_access_token(client, db_session):
+    t, u, raw = await _seed(db_session)
+    h = _bearer(u, t)
+    assert (await client.get("/me", headers=h)).status_code == 200
+    r = await client.post("/auth/logout", json={"refresh_token": raw}, headers=h)
+    assert r.status_code == 204
+    assert (await client.get("/me", headers=h)).status_code == 401
+
+
+async def test_logout_denies_only_that_token(client, db_session):
+    t, u, raw = await _seed(db_session)
+    a, b = _bearer(u, t), _bearer(u, t)
+    await client.post("/auth/logout", json={"refresh_token": raw}, headers=a)
+    assert (await client.get("/me", headers=a)).status_code == 401
+    assert (await client.get("/me", headers=b)).status_code == 200
+
+
+async def test_logout_without_header_still_204(client, db_session):
+    _, _, raw = await _seed(db_session)
+    assert (await _logout(client, raw)).status_code == 204
+
+
+async def test_logout_with_garbage_bearer_is_204(client, db_session):
+    _, _, raw = await _seed(db_session)
+    h = {"Authorization": "Bearer not-a-token"}
+    r = await client.post("/auth/logout", json={"refresh_token": raw}, headers=h)
+    assert r.status_code == 204
+
+
+async def test_logout_denylist_redis_down_is_503(client, db_session):
+    from redis.asyncio import Redis
+
+    t, u, raw = await _seed(db_session)
+    app = client._transport.app
+    live = app.state.redis
+    app.state.redis = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.3, retry=None)
+    try:
+        r = await client.post("/auth/logout", json={"refresh_token": raw}, headers=_bearer(u, t))
+        assert r.status_code == 503
+    finally:
+        await app.state.redis.aclose()
+        app.state.redis = live

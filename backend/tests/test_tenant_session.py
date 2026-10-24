@@ -14,7 +14,7 @@ from app.models import Tenant, User
 
 
 @pytest_asyncio.fixture
-async def client(db_engine):
+async def client(db_engine, redis_client):
     maker = async_sessionmaker(db_engine, expire_on_commit=False, info={"as_runtime": True})
 
     @event.listens_for(Session, "after_begin")
@@ -23,6 +23,7 @@ async def client(db_engine):
             connection.exec_driver_sql("SET LOCAL ROLE app_runtime")
 
     app = FastAPI()
+    app.state.redis = redis_client
 
     @app.get("/emails")
     async def emails(s: AsyncSession = Depends(get_tenant_session)):
