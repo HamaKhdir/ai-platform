@@ -1,0 +1,34 @@
+# Caddy: TLS و /api بۆ باکئێند، X-Forwarded-For دەنووسێتەوە.
+# docker compose -f docker-compose.yml -f docker-compose.backend.yml -f docker-compose.redis.yml -f docker-compose.proxy.yml <فەرمان>
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: ai-platform-caddy
+    restart: unless-stopped
+    depends_on:
+      - backend
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks: [app_net]
+  backend:
+    environment:
+      FORWARDED_ALLOW_IPS: 172.28.0.0/16
+      COOKIE_AUTH_PATH: /api/auth
+    networks: [app_net]
+  postgres:
+    shm_size: 1gb
+    networks: [app_net]
+  redis:
+    networks: [app_net]
+
+networks:
+  app_net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  caddy_data:
