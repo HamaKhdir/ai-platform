@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import Login from './pages/Login'
+import Search from './pages/Search'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -21,7 +22,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/search" element={<RequireAuth><h1>Search</h1></RequireAuth>} />
+      <Route path="/search" element={<RequireAuth><Search /></RequireAuth>} />
       <Route path="/upload" element={<RequireAuth><RequireAdmin><h1>Upload</h1></RequireAdmin></RequireAuth>} />
       <Route path="/users" element={<RequireAuth><RequireAdmin><h1>Users</h1></RequireAdmin></RequireAuth>} />
       <Route path="*" element={<Navigate to="/search" replace />} />
