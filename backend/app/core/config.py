@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
 
     @model_validator(mode="after")
-    def _no_fake_embedder_in_prod(self) -> "Settings":
+    def _validate_settings(self) -> "Settings":
         if self.app_env == "prod" and self.embedder_provider == "fake":
             raise ValueError("embedder_provider=fake is not allowed in prod")
         import ipaddress
