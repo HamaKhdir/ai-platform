@@ -94,3 +94,31 @@ def test_fake_embedder_is_rejected_in_prod():
         jwt_secret="not-a-real-jwt-secret-for-tests",
         **{**BASE, "app_env": "dev", "embedder_provider": "fake"},
     )
+
+
+def _settings(**over):
+    return Settings(
+        _env_file=None,
+        jwt_secret="not-a-real-jwt-secret-for-tests",
+        **{**BASE, **over},
+    )
+
+
+def test_forwarded_allow_ips_defaults_to_localhost_only():
+    assert _settings().forwarded_allow_ips == "127.0.0.1"
+
+
+def test_wildcard_forwarded_ips_rejected_in_prod_but_not_dev():
+    with pytest.raises(ValidationError):
+        _settings(app_env="prod", forwarded_allow_ips="*")
+    _settings(app_env="dev", forwarded_allow_ips="*")
+
+
+@pytest.mark.parametrize("bad", ["172.18.0.0/99", "not-an-ip", "10.0.0.1, nope"])
+def test_malformed_forwarded_ips_rejected(bad):
+    with pytest.raises(ValidationError):
+        _settings(forwarded_allow_ips=bad)
+
+
+def test_list_and_cidr_forwarded_ips_accepted():
+    _settings(app_env="prod", forwarded_allow_ips="10.0.0.0/8, 127.0.0.1")

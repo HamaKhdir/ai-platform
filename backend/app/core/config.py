@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     purge_interval_seconds: int = 3600
     max_document_chars: int = 200_000
     embedder_provider: Literal["openai", "fake"] = "openai"
+    forwarded_allow_ips: str = "127.0.0.1"
 
     jwt_secret: SecretStr
 
@@ -49,6 +50,16 @@ class Settings(BaseSettings):
     def _no_fake_embedder_in_prod(self) -> "Settings":
         if self.app_env == "prod" and self.embedder_provider == "fake":
             raise ValueError("embedder_provider=fake is not allowed in prod")
+        import ipaddress
+
+        for item in (h.strip() for h in self.forwarded_allow_ips.split(",")):
+            if item == "*" and self.app_env == "prod":
+                raise ValueError("forwarded_allow_ips=* is not allowed in prod")
+            if item != "*":
+                try:
+                    ipaddress.ip_network(item, strict=False)
+                except ValueError:
+                    raise ValueError(f"invalid forwarded_allow_ips entry: {item!r}") from None
         return self
 
     @property
