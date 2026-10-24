@@ -129,3 +129,51 @@ def test_refresh_limiter_in_deps_uses_limit_60():
     assert lim._ip_limit == 60
     assert lim._pair_limit is None
     assert lim._name == "refresh"
+
+
+def _ck(raw, csrf="csrf-123"):
+    return {"Cookie": f"refresh_token={raw}; csrf_token={csrf}"}
+
+
+async def test_cookie_refresh_rotates_and_sets_new_cookies(client, db_session):
+    _, _, raw = await _seed(db_session)
+    r = await client.post("/auth/refresh", json={},
+                          headers={**_ck(raw), "X-CSRF-Token": "csrf-123"})
+    assert r.status_code == 200
+    names = {h.split("=", 1)[0] for h in r.headers.get_list("set-cookie")}
+    assert names == {"access_token", "refresh_token", "csrf_token"}
+    assert r.json()["refresh_token"] != raw
+
+
+async def test_cookie_refresh_without_csrf_header_is_403(client, db_session):
+    _, _, raw = await _seed(db_session)
+    r = await client.post("/auth/refresh", json={}, headers=_ck(raw))
+    assert r.status_code == 403
+
+
+async def test_cookie_refresh_with_wrong_csrf_is_403(client, db_session):
+    _, _, raw = await _seed(db_session)
+    r = await client.post("/auth/refresh", json={},
+                          headers={**_ck(raw), "X-CSRF-Token": "nope"})
+    assert r.status_code == 403
+
+
+async def test_body_refresh_needs_no_csrf_and_sets_no_cookies(client, db_session):
+    _, _, raw = await _seed(db_session)
+    r = await _post(client, raw)
+    assert r.status_code == 200
+    assert r.headers.get_list("set-cookie") == []
+
+
+async def test_cookie_refresh_with_bad_token_is_401_and_clears_cookies(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/refresh", json={},
+                          headers={**_ck("not-a-real-token"), "X-CSRF-Token": "csrf-123"})
+    assert r.status_code == 401
+    cleared = [h.lower() for h in r.headers.get_list("set-cookie")]
+    assert any(h.startswith("refresh_token=") and "max-age=0" in h for h in cleared)
+
+
+async def test_no_token_anywhere_is_401(client, db_session):
+    await _seed(db_session)
+    assert (await client.post("/auth/refresh", json={})).status_code == 401

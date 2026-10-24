@@ -133,3 +133,42 @@ async def test_logout_denylist_redis_down_is_503(client, db_session):
     finally:
         await app.state.redis.aclose()
         app.state.redis = live
+
+
+def _cookie_hdr(u, t, raw, csrf="csrf-123"):
+    from app.core.security import create_access_token
+
+    a = create_access_token(u.id, t.id)
+    return {"Cookie": f"access_token={a}; refresh_token={raw}; csrf_token={csrf}"}, a
+
+
+async def test_cookie_logout_clears_and_denies_access_token(client, db_session):
+    t, u, raw = await _seed(db_session)
+    hdr, a = _cookie_hdr(u, t, raw)
+    r = await client.post("/auth/logout", json={}, headers={**hdr, "X-CSRF-Token": "csrf-123"})
+    assert r.status_code == 204
+    cleared = [h.lower() for h in r.headers.get_list("set-cookie")]
+    assert all("max-age=0" in h for h in cleared) and len(cleared) == 3
+    assert (await client.get("/me", headers={"Authorization": f"Bearer {a}"})).status_code == 401
+
+
+async def test_cookie_logout_without_csrf_is_403(client, db_session):
+    t, u, raw = await _seed(db_session)
+    hdr, a = _cookie_hdr(u, t, raw)
+    assert (await client.post("/auth/logout", json={}, headers=hdr)).status_code == 403
+    assert (await client.get("/me", headers={"Authorization": f"Bearer {a}"})).status_code == 200
+
+
+async def test_cookie_logout_revokes_refresh_family(client, db_session):
+    t, u, raw = await _seed(db_session)
+    hdr, _ = _cookie_hdr(u, t, raw)
+    await client.post("/auth/logout", json={}, headers={**hdr, "X-CSRF-Token": "csrf-123"})
+    r = await client.post("/auth/refresh", json={"refresh_token": raw})
+    assert r.status_code == 401
+
+
+async def test_logout_with_nothing_is_204_and_clears(client, db_session):
+    await _seed(db_session)
+    r = await client.post("/auth/logout", json={})
+    assert r.status_code == 204
+    assert len(r.headers.get_list("set-cookie")) == 3
