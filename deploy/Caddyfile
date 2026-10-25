@@ -6,6 +6,8 @@ localhost:8443 {
 		}
 	}
 	handle {
-		respond "frontend not built yet" 404
+		root * /srv
+		try_files {path} /index.html
+		file_server
 	}
 }
