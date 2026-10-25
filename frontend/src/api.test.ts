@@ -61,6 +61,15 @@ describe('api.request', () => {
     }
   })
 
+  it('exposes only known error codes', async () => {
+    fetchMock.mockImplementationOnce(() => ok({ detail: 'last_admin' }, 409))
+    await expect(request('PATCH', '/admin/users/1', {})).rejects.toMatchObject({ status: 409, code: 'last_admin' })
+    fetchMock.mockImplementationOnce(() => ok({ detail: 'SQL: drop table users' }, 409))
+    await expect(request('PATCH', '/admin/users/1', {})).rejects.toMatchObject({ status: 409, code: null })
+    fetchMock.mockImplementationOnce(() => ok({ detail: { x: 1 } }, 422))
+    await expect(request('POST', '/admin/users', {})).rejects.toMatchObject({ code: null })
+  })
+
   it('returns null on 204', async () => {
     fetchMock.mockImplementation(() => ok(null, 204))
     expect(await request('POST', '/auth/logout', {})).toBeNull()
