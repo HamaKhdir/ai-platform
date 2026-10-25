@@ -40,9 +40,9 @@ describe('api.request', () => {
 
   it('maps 401 and 503 to ApiError with safe messages', async () => {
     fetchMock.mockImplementationOnce(() => ok({ detail: 'secret server text' }, 401))
-    await expect(request('GET', '/me')).rejects.toMatchObject({ status: 401, message: 'Not authenticated' })
+    await expect(request('POST', '/auth/login', {})).rejects.toMatchObject({ status: 401, message: 'Not authenticated' })
     fetchMock.mockImplementationOnce(() => ok({ detail: 'redis down' }, 503))
-    const err = await request('GET', '/me').catch((e) => e)
+    const err = await request('POST', '/auth/login', {}).catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     if (err instanceof ApiError) {
       expect(err.message).toBe('Service temporarily unavailable')
@@ -77,5 +77,51 @@ describe('api.request', () => {
 
   it('readCookie returns null when missing', () => {
     expect(readCookie('nope')).toBeNull()
+  })
+})
+
+describe('api.request refresh', () => {
+  const fm = vi.fn()
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fm)
+    document.cookie = 'csrf_token=abc123; path=/'
+  })
+  afterEach(() => {
+    fm.mockReset()
+    vi.unstubAllGlobals()
+    document.cookie = 'csrf_token=; path=/; max-age=0'
+  })
+
+  it('refreshes once after a 401 and retries the request', async () => {
+    fm.mockImplementation((url: string) => {
+      if (url === '/api/auth/refresh') return ok({}, 200)
+      return fm.mock.calls.filter((c) => c[0] === '/api/me').length === 1 ? ok({}, 401) : ok({ id: 1 })
+    })
+    expect(await request('GET', '/me')).toEqual({ id: 1 })
+    expect(fm.mock.calls.map((c) => c[0])).toEqual(['/api/me', '/api/auth/refresh', '/api/me'])
+    expect(fm.mock.calls[1][1].headers['X-CSRF-Token']).toBe('abc123')
+  })
+
+  it('shares one refresh between concurrent 401s', async () => {
+    let me = 0
+    fm.mockImplementation((url: string) => {
+      if (url === '/api/auth/refresh') return ok({}, 200)
+      me += 1
+      return me <= 2 ? ok({}, 401) : ok({ ok: true })
+    })
+    await Promise.all([request('GET', '/me'), request('GET', '/search?q=a')])
+    expect(fm.mock.calls.filter((c) => c[0] === '/api/auth/refresh')).toHaveLength(1)
+  })
+
+  it('does not refresh for /auth/ paths', async () => {
+    fm.mockImplementation(() => ok({}, 401))
+    await expect(request('POST', '/auth/login', {})).rejects.toMatchObject({ status: 401 })
+    expect(fm.mock.calls.filter((c) => c[0] === '/api/auth/refresh')).toHaveLength(0)
+  })
+
+  it('gives up with 401 when the refresh fails', async () => {
+    fm.mockImplementation(() => ok({}, 401))
+    await expect(request('GET', '/me')).rejects.toMatchObject({ status: 401 })
+    expect(fm.mock.calls).toHaveLength(2)
   })
 })

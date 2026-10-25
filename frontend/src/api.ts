@@ -18,7 +18,7 @@ export function readCookie(name: string): string | null {
   return hit ? decodeURIComponent(hit.slice(name.length + 1)) : null
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T | null> {
+async function send<T>(method: string, path: string, body?: unknown): Promise<T | null> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (UNSAFE.has(method)) {
@@ -39,4 +39,35 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     throw new ApiError(res.status, res.status === 401 ? 'Not authenticated' : `Request failed (${res.status})`, code)
   }
   return (await res.json()) as T
+}
+
+let inflight: Promise<boolean> | null = null
+
+function refreshOnce(): Promise<boolean> {
+  if (!inflight) {
+    const csrf = readCookie('csrf_token')
+    inflight = fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+      credentials: 'same-origin',
+      body: '{}',
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        inflight = null
+      })
+  }
+  return inflight
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T | null> {
+  try {
+    return await send<T>(method, path, body)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401 && !path.startsWith('/auth/') && (await refreshOnce())) {
+      return send<T>(method, path, body)
+    }
+    throw e
+  }
 }
