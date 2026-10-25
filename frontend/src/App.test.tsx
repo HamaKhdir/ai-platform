@@ -5,7 +5,16 @@ import App from './App'
 import { AuthProvider } from './auth'
 
 function mockMe(status: number, body: unknown = {}) {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status }))))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url === '/api/admin/users'
+          ? new Response('[]', { status: 200 })
+          : new Response(JSON.stringify(body), { status }),
+      ),
+    ),
+  )
 }
 
 async function renderAt(path: string) {

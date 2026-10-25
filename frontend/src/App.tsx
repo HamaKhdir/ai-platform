@@ -4,6 +4,7 @@ import { useAuth } from './auth'
 import Login from './pages/Login'
 import Search from './pages/Search'
 import Upload from './pages/Upload'
+import Users from './pages/Users'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -25,7 +26,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/search" element={<RequireAuth><Search /></RequireAuth>} />
       <Route path="/upload" element={<RequireAuth><RequireAdmin><Upload /></RequireAdmin></RequireAuth>} />
-      <Route path="/users" element={<RequireAuth><RequireAdmin><h1>Users</h1></RequireAdmin></RequireAuth>} />
+      <Route path="/users" element={<RequireAuth><RequireAdmin><Users /></RequireAdmin></RequireAuth>} />
       <Route path="*" element={<Navigate to="/search" replace />} />
     </Routes>
   )
