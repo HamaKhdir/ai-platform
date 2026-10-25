@@ -254,3 +254,15 @@
 - **سنوور:** `tls internal` تەنها بۆ تاقیکردنەوەی لۆکاڵە؛ production بڕوانامەی ڕاستەقینەی پێویستە (ناوی دۆمەین).
 - **سنوور:** backend هێشتا `127.0.0.1:8001` ی بڵاوکراوەتەوە لە `docker-compose.backend.yml`؛ لە production دەبێت لابچێت.
 - **سنوور:** `.env` ی لۆکاڵ `EMBEDDER_PROVIDER=fake` ی تێدایە؛ بۆ prod دەبێت `openai` بێت.
+
+## ٢٧. Frontend (Vite + React + TS)
+
+- پەڕەکان: Login، Search، Upload (admin)، Users (admin)، Layout بە مێنو و Log out. Caddy فایلەکانی `frontend/dist` ڕادەگرێت و `/api` دەنێرێتە backend.
+- ئەمنی: هیچ token ێک لە `localStorage`/`sessionStorage` نییە (ESLint قەدەغەی کردووە و CI دەیگرێت، بە PR ی ئەنقەست سەلمێنراوە)؛ `dangerouslySetInnerHTML` و `innerHTML` قەدەغەن؛ ئەنجامی گەڕان وەک دەق نیشان دەدرێت؛ `X-CSRF-Token` لە cookie؛ پەیامی هەڵە هەرگیز دەقی سێرڤەر نییە، تەنها کۆدی ناسراو.
+- `api.ts`: دوای `401` یەک refresh (هاوبەش بۆ چەند داواکاری هاوکات) و یەک دووبارەکردنەوە؛ `/auth/*` refresh ناکات.
+- پشکنراوە لە Chrome ی ڕاستەقینە: login، `access_token`/`csrf_token` بە `Secure`، Local/Session storage بەتاڵ، و `refresh_token` بە `Path=/api/auth` (بە فەرمانی Python).
+- **سنوور:** login هێشتا token لە body یش دەگەڕێنێتەوە؛ frontend نایخوێنێتەوە.
+- **سنوور:** `tls internal` بڕوانامەی خۆواژۆکراوە؛ لە براوزەر دەبێت قبوڵ بکرێت. production بڕوانامەی ڕاستەقینەی دەوێت.
+- **سنوور:** هەڵەی تۆڕ لە login وەک 'Something went wrong' دەردەکەوێت.
+- **سنوور:** UI ی ڕووت (بێ CSS)؛ دیزاین دواتر.
+- **سنوور:** Upload/Search/Users بە داتای ڕاستەقینە لە براوزەر هێشتا نەپشکنراون (تەنها تێستی unit).
