@@ -41,8 +41,15 @@ describe('routing', () => {
   it('keeps members out of admin pages', async () => {
     mockMe(200, me('member'))
     await renderAt('/users')
-    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ask' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Users' })).toBeNull()
+  })
+
+  it('keeps members out of raw search', async () => {
+    mockMe(200, me('member'))
+    await renderAt('/search')
+    expect(await screen.findByRole('heading', { name: 'Ask' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Search' })).toBeNull()
   })
 
   it('lets admins into admin pages', async () => {

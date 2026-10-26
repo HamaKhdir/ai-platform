@@ -39,10 +39,10 @@ describe('Layout', () => {
     document.cookie = 'csrf_token=; path=/; max-age=0'
   })
 
-  it('shows only Search to members', async () => {
+  it('shows only Ask to members', async () => {
     setup('member')
     expect(await screen.findByText('a@x.com')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Search' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ask' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Upload' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Users' })).toBeNull()
   })

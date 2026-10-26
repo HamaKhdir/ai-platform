@@ -23,8 +23,9 @@ export default function Layout() {
 
   const links = (
     <>
-      <NavLink to="/search" className={link} onClick={() => setOpen(false)}>Search</NavLink>
+      <NavLink to="/ask" className={link} onClick={() => setOpen(false)}>Ask</NavLink>
       {user?.role === 'admin' && <NavLink to="/upload" className={link} onClick={() => setOpen(false)}>Upload</NavLink>}
+      {user?.role === 'admin' && <NavLink to="/search" className={link} onClick={() => setOpen(false)}>Raw search</NavLink>}
       {user?.role === 'admin' && <NavLink to="/users" className={link} onClick={() => setOpen(false)}>Users</NavLink>}
     </>
   )

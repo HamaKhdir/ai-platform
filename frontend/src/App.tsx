@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import Layout from './Layout'
 import Login from './pages/Login'
+import Ask from './pages/Ask'
 import Search from './pages/Search'
 import Upload from './pages/Upload'
 import Users from './pages/Users'
@@ -18,7 +19,7 @@ function RequireAdmin({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) return <p>Loading…</p>
   // UI convenience only: the backend enforces admin access.
-  if (user?.role !== 'admin') return <Navigate to="/search" replace />
+  if (user?.role !== 'admin') return <Navigate to="/ask" replace />
   return <>{children}</>
 }
 
@@ -27,11 +28,12 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
-        <Route path="/search" element={<Search />} />
+        <Route path="/ask" element={<Ask />} />
+        <Route path="/search" element={<RequireAdmin><Search /></RequireAdmin>} />
         <Route path="/upload" element={<RequireAdmin><Upload /></RequireAdmin>} />
         <Route path="/users" element={<RequireAdmin><Users /></RequireAdmin>} />
       </Route>
-      <Route path="*" element={<Navigate to="/search" replace />} />
+      <Route path="*" element={<Navigate to="/ask" replace />} />
     </Routes>
   )
 }

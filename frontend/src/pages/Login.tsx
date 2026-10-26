@@ -23,7 +23,7 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to="/search" replace />
+  if (user) return <Navigate to="/ask" replace />
 
   async function onSubmit(ev: FormEvent) {
     ev.preventDefault()
@@ -31,7 +31,7 @@ export default function Login() {
     setError(null)
     try {
       await login(slug.trim(), email.trim(), password)
-      navigate('/search')
+      navigate('/ask')
     } catch (e) {
       setError(messageFor(e))
     } finally {
