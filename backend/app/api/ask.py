@@ -1,0 +1,73 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_ask_limiter, get_current_tenant_id, get_tenant_session
+from app.api.search import SEARCH_SQL, Hit
+from app.core.config import get_settings
+from app.core.embedding import EmbeddingError
+from app.core.llm import LLMError
+from app.core.rate_limit import LimiterUnavailable, RateLimited
+from app.services.ask import NOT_FOUND, build_prompt, decide
+
+router = APIRouter(tags=["ask"])
+
+
+class AskIn(BaseModel):
+    q: str = Field(min_length=1, max_length=1000)
+    k: int = Field(default=5, ge=1, le=20)
+
+
+class Source(BaseModel):
+    document_id: uuid.UUID
+    position: int
+    score: float
+
+
+class AskOut(BaseModel):
+    answer: str
+    sources: list[Source]
+
+
+@router.post("/ask", response_model=AskOut)
+async def ask(
+    body: AskIn,
+    request: Request,
+    session: AsyncSession = Depends(get_tenant_session),
+    tenant_id: uuid.UUID = Depends(get_current_tenant_id),
+    limiter=Depends(get_ask_limiter),
+) -> AskOut:
+    settings = get_settings()
+    if body.k > settings.ask_max_k:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "k too large")
+    ip = request.client.host if request.client else "unknown"
+    try:
+        await limiter.reserve(str(tenant_id), "", ip)
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many questions",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
+    try:
+        (vec,) = await request.app.state.embedder.embed([body.q])
+    except EmbeddingError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
+    literal = "[" + ",".join(str(x) for x in vec) + "]"
+    rows = (await session.execute(SEARCH_SQL, {"q": literal, "k": body.k})).all()
+    hits = [Hit(document_id=r.document_id, position=r.position, content=r.content,
+                score=float(r.score)) for r in rows]
+    if not decide([h.score for h in hits], settings.ask_min_score):
+        return AskOut(answer=NOT_FOUND, sources=[])
+    system, user = build_prompt(body.q, hits)
+    try:
+        answer = await request.app.state.llm.complete(system, user)
+    except LLMError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "answer provider failed") from None
+    return AskOut(
+        answer=answer,
+        sources=[Source(document_id=h.document_id, position=h.position, score=h.score) for h in hits],
+    )

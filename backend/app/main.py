@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from app.api.admin import router as admin_router
+from app.api.ask import router as ask_router
 from app.api.auth import router as auth_router
 from app.api.documents import router as documents_router
 from app.api.health import router as health_router
@@ -88,5 +89,6 @@ app.include_router(admin_router)
 app.include_router(me_router)
 app.include_router(documents_router)
 app.include_router(search_router)
+app.include_router(ask_router)
 app.include_router(logout_router)
 app.include_router(refresh_router)

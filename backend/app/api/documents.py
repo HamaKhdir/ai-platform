@@ -47,5 +47,5 @@ async def create_document(
     except EmbeddingError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     except ValueError:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "document has no text") from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "document has no text") from None
     return DocumentOut(id=doc_id)
