@@ -6,4 +6,4 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["SIM117"]
 
 [lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form"]

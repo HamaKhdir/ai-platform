@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,8 @@ from app.services.ingest import ingest_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 MAX_CHARS = get_settings().max_document_chars
+MAX_FILE_BYTES = 2 * 1024 * 1024
+ALLOWED_SUFFIXES = (".txt", ".md")
 
 
 class DocumentIn(BaseModel):
@@ -44,6 +46,47 @@ async def create_document(
     embedder = request.app.state.embedder
     try:
         doc_id = await ingest_document(session, tenant_id, body.title, body.text, embedder)
+    except EmbeddingError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "document has no text") from None
+    return DocumentOut(id=doc_id)
+
+
+@router.post("/file", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+async def upload_document_file(
+    request: Request,
+    file: UploadFile = File(...),
+    title: str = Form(default="", max_length=500),
+    session: AsyncSession = Depends(require_admin),
+    tenant_id: uuid.UUID = Depends(get_current_tenant_id),
+    limiter=Depends(get_documents_limiter),
+) -> DocumentOut:
+    name = (file.filename or "").strip()
+    if not name.lower().endswith(ALLOWED_SUFFIXES):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "unsupported file type")
+    raw = await file.read(MAX_FILE_BYTES + 1)
+    if len(raw) > MAX_FILE_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "file too large")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "file is not valid utf-8 text") from None
+    if len(text) > MAX_CHARS:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "document too long")
+    ip = request.client.host if request.client else "unknown"
+    try:
+        await limiter.reserve(str(tenant_id), "", ip)
+    except RateLimited as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many uploads",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
+    except LimiterUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
+    final_title = (title.strip() or name.rsplit(".", 1)[0])[:500] or "Untitled"
+    try:
+        doc_id = await ingest_document(session, tenant_id, final_title, text, request.app.state.embedder)
     except EmbeddingError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     except ValueError:
