@@ -92,3 +92,23 @@ async def test_k_above_setting_is_422_and_no_token_is_401(ask_client, db_session
     r = await c.post("/ask", json={"q": "x", "k": 9}, headers=auth(u, t1))
     assert r.status_code == 422
     assert (await c.post("/ask", json={"q": "x"})).status_code == 401
+
+
+async def test_low_score_chunks_are_not_sent_or_returned(ask_client, db_session, monkeypatch):
+    from app.api import ask as ask_module
+
+    class Strict:
+        ask_min_score = 0.999
+        ask_max_k = 8
+
+    monkeypatch.setattr(ask_module, "get_settings", lambda: Strict())
+    app, c = ask_client
+    t1, u = await seed(db_session, n1=3)
+    r = await c.post("/ask", json={"q": "one text 1", "k": 5}, headers=auth(u, t1))
+    body = r.json()
+    assert r.status_code == 200
+    assert len(body["sources"]) == 1
+    assert body["sources"][0]["score"] >= 0.999
+    sent = app.state.llm.calls[0][1]
+    assert sent.count("<document id=") == 1
+    assert "one text 1" in sent and "one text 0" not in sent and "one text 2" not in sent

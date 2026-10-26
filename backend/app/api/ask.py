@@ -62,6 +62,7 @@ async def ask(
                 score=float(r.score)) for r in rows]
     if not decide([h.score for h in hits], settings.ask_min_score):
         return AskOut(answer=NOT_FOUND, sources=[])
+    hits = [h for h in hits if h.score >= settings.ask_min_score]
     system, user = build_prompt(body.q, hits)
     try:
         answer = await request.app.state.llm.complete(system, user)
