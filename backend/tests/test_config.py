@@ -155,3 +155,16 @@ def test_fake_llm_rejected_in_prod_but_allowed_in_dev():
 def test_llm_max_output_tokens_is_bounded(bad):
     with pytest.raises(ValidationError):
         _settings(llm_max_output_tokens=bad)
+
+
+def test_ask_defaults():
+    s = _settings()
+    assert (s.ask_min_score, s.ask_max_k) == (0.25, 8)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("ask_min_score", -0.1), ("ask_min_score", 1.1), ("ask_max_k", 0), ("ask_max_k", 21),
+])
+def test_ask_settings_are_bounded(field, bad):
+    with pytest.raises(ValidationError):
+        _settings(**{field: bad})
