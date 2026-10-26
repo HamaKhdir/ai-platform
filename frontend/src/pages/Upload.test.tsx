@@ -67,4 +67,56 @@ describe('Upload', () => {
     await fillAndSubmit()
     expect(await screen.findByRole('button', { name: 'Uploading…' })).toBeDisabled()
   })
+
+  async function openFileTab() {
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('tab', { name: 'File' }))
+    return u
+  }
+
+  it('uploads a chosen file as multipart form data with csrf', async () => {
+    const f = setup(201, { id: 'x' })
+    const u = await openFileTab()
+    await u.upload(screen.getByLabelText('File'), new File(['hello'], 'Policy.txt', { type: 'text/plain' }))
+    await u.type(screen.getByLabelText('File title (optional)'), '  Handbook  ')
+    await u.click(screen.getByRole('button', { name: 'Upload file' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Document uploaded')
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit & { headers: Record<string, string> }]
+    expect(url).toBe('/api/documents/file')
+    expect(init.body).toBeInstanceOf(FormData)
+    const form = init.body as FormData
+    expect((form.get('file') as File).name).toBe('Policy.txt')
+    expect(form.get('title')).toBe('Handbook')
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(init.headers['X-CSRF-Token']).toBe('tok123')
+  })
+
+  it('keeps the file button disabled until a file is chosen', async () => {
+    setup(201, {})
+    await openFileTab()
+    expect(screen.getByRole('button', { name: 'Upload file' })).toBeDisabled()
+  })
+
+  it('shows only the matching form for the active tab', async () => {
+    setup(201, {})
+    expect(screen.getByLabelText('Text')).toBeInTheDocument()
+    expect(screen.queryByLabelText('File title (optional)')).toBeNull()
+    await openFileTab()
+    expect(screen.getByLabelText('File title (optional)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Text')).toBeNull()
+  })
+
+  it.each([
+    [413, 'too large'],
+    [415, 'Only .txt and .md'],
+    [422, 'not valid UTF-8'],
+  ])('maps file error %i to a safe message', async (status, text) => {
+    setup(status, { detail: 'internal secret' })
+    const u = await openFileTab()
+    await u.upload(screen.getByLabelText('File'), new File(['x'], 'a.txt', { type: 'text/plain' }))
+    await u.click(screen.getByRole('button', { name: 'Upload file' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(text)
+    expect(alert).not.toHaveTextContent('secret')
+  })
 })
