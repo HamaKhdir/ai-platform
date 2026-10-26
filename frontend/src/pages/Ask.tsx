@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, request } from '../api'
 
-type Source = { document_id: string; position: number; score: number }
+type Source = { document_id: string; title: string; position: number; score: number }
 type Answer = { answer: string; sources: Source[] }
 
 function messageFor(e: unknown): string {
@@ -67,7 +67,7 @@ export default function Ask() {
               <ol className="mt-2 space-y-1 text-xs text-slate-500">
                 {result.sources.map((s, i) => (
                   <li key={`${s.document_id}-${s.position}`} className="break-all">
-                    [{i + 1}] document {s.document_id} · chunk {s.position} · Score {s.score.toFixed(3)}
+                    [{i + 1}] {s.title} · chunk {s.position} · Score {s.score.toFixed(3)}
                   </li>
                 ))}
               </ol>

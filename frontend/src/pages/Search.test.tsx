@@ -23,7 +23,7 @@ describe('Search', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('renders hits and encodes the query', async () => {
-    const f = setup(200, [{ document_id: 'd1', position: 2, content: 'hello', score: 0.5 }])
+    const f = setup(200, [{ document_id: 'd1', title: 'Doc', position: 2, content: 'hello', score: 0.5 }])
     await ask('a&b c')
     expect(await screen.findByText('hello')).toBeInTheDocument()
     expect(screen.getByText(/Score 0.500/)).toBeInTheDocument()
@@ -31,7 +31,7 @@ describe('Search', () => {
   })
 
   it('shows HTML in content as plain text, never as elements', async () => {
-    setup(200, [{ document_id: 'd1', position: 0, content: '<img src=x onerror=alert(1)>', score: 1 }])
+    setup(200, [{ document_id: 'd1', title: 'Doc', position: 0, content: '<img src=x onerror=alert(1)>', score: 1 }])
     const { container } = { container: document.body }
     await ask()
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()

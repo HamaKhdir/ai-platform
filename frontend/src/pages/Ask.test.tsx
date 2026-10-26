@@ -31,11 +31,11 @@ describe('Ask', () => {
   it('posts the question with csrf and shows the answer with sources', async () => {
     const f = setup(200, {
       answer: 'It is held annually [1].',
-      sources: [{ document_id: 'doc-1', position: 0, score: 0.547 }],
+      sources: [{ document_id: 'doc-1', title: 'Bawze', position: 0, score: 0.547 }],
     })
     await ask()
     expect(await screen.findByText('It is held annually [1].')).toBeInTheDocument()
-    expect(screen.getByText(/document doc-1 · chunk 0 · Score 0.547/)).toBeInTheDocument()
+    expect(screen.getByText(/Bawze · chunk 0 · Score 0.547/)).toBeInTheDocument()
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit & { headers: Record<string, string> }]
     expect(url).toBe('/api/ask')
     expect(JSON.parse(init.body as string)).toEqual({ q: 'when is the festival?' })

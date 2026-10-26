@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, request } from '../api'
 
-type Hit = { document_id: string; position: number; content: string; score: number }
+type Hit = { document_id: string; title: string; position: number; content: string; score: number }
 
 function messageFor(e: unknown): string {
   if (e instanceof ApiError) {
@@ -63,7 +63,7 @@ export default function Search() {
               <p className="whitespace-pre-wrap break-words text-sm text-slate-800">{h.content}</p>
               <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Score {h.score.toFixed(3)}</span>
-                <span className="break-all">document {h.document_id} · chunk {h.position}</span>
+                <span className="break-all">{h.title} · chunk {h.position}</span>
               </p>
             </li>
           ))}
