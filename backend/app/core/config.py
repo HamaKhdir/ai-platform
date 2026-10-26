@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     purge_interval_seconds: int = 3600
     max_document_chars: int = 200_000
     embedder_provider: Literal["openai", "fake"] = "openai"
+    llm_provider: Literal["openai", "fake"] = "openai"
+    llm_model: str = "gpt-4.1-mini"
+    llm_max_output_tokens: int = Field(default=500, ge=1, le=2000)
     forwarded_allow_ips: str = "127.0.0.1"
     cookie_auth_path: str = "/auth"
     access_cookie_max_age: int = 900
@@ -53,6 +56,8 @@ class Settings(BaseSettings):
     def _validate_settings(self) -> "Settings":
         if self.app_env == "prod" and self.embedder_provider == "fake":
             raise ValueError("embedder_provider=fake is not allowed in prod")
+        if self.app_env == "prod" and self.llm_provider == "fake":
+            raise ValueError("llm_provider=fake is not allowed in prod")
         if not self.cookie_auth_path.startswith("/") or (
             len(self.cookie_auth_path) > 1 and self.cookie_auth_path.endswith("/")
         ):

@@ -138,3 +138,20 @@ def test_cookie_auth_path_accepts_prefixed_path():
 def test_cookie_auth_path_rejects_bad_values(bad):
     with pytest.raises(ValidationError):
         _settings(cookie_auth_path=bad)
+
+
+def test_llm_defaults():
+    s = _settings()
+    assert (s.llm_provider, s.llm_model, s.llm_max_output_tokens) == ("openai", "gpt-4.1-mini", 500)
+
+
+def test_fake_llm_rejected_in_prod_but_allowed_in_dev():
+    with pytest.raises(ValidationError):
+        _settings(app_env="prod", llm_provider="fake")
+    _settings(app_env="dev", llm_provider="fake")
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2001])
+def test_llm_max_output_tokens_is_bounded(bad):
+    with pytest.raises(ValidationError):
+        _settings(llm_max_output_tokens=bad)
