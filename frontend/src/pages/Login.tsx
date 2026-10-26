@@ -46,7 +46,7 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div>
-          <p className="text-sm font-semibold text-brand-700">{APP_NAME}</p>
+          <p className="text-sm text-center font-semibold text-brand-700">{APP_NAME}</p>
           <h1 className="mt-1 text-2xl font-semibold text-slate-900">Login</h1>
         </div>
         <label className="block text-sm font-medium text-slate-700">
