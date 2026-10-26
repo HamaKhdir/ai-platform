@@ -108,6 +108,12 @@ def get_search_limiter(request: Request):
     return RateLimiter(request.app.state.redis, "search", ip_limit=1000, pair_limit=60)
 
 
+def get_ask_limiter(request: Request):
+    from app.core.rate_limit import RateLimiter
+
+    return RateLimiter(request.app.state.redis, "ask", ip_limit=1000, pair_limit=10)
+
+
 def get_admin_users_limiter(request: Request):
     from app.core.rate_limit import RateLimiter
 

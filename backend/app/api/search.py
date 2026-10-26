@@ -19,7 +19,7 @@ class Hit(BaseModel):
     score: float
 
 
-_SQL = text(
+SEARCH_SQL = text(
     "SELECT document_id, position, content, "
     "1 - (embedding <=> CAST(:q AS vector)) AS score "
     "FROM chunks ORDER BY embedding <=> CAST(:q AS vector) LIMIT :k"
@@ -50,6 +50,6 @@ async def search(
     except EmbeddingError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     literal = "[" + ",".join(str(x) for x in vec) + "]"
-    rows = (await session.execute(_SQL, {"q": literal, "k": k})).all()
+    rows = (await session.execute(SEARCH_SQL, {"q": literal, "k": k})).all()
     return [Hit(document_id=r.document_id, position=r.position, content=r.content,
                 score=float(r.score)) for r in rows]
