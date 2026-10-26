@@ -16,6 +16,7 @@ from app.api.search import router as search_router
 from app.api.token_refresh import router as refresh_router
 from app.core.config import get_settings
 from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
+from app.core.llm import LLM, FakeLLM, OpenAILLM
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdMiddleware
 from app.core.purge import purge_loop
@@ -37,6 +38,18 @@ def make_embedder() -> Embedder:
     )
 
 
+def make_llm() -> LLM:
+    if settings.llm_provider == "fake":
+        logger.warning("using the FAKE llm: answers are meaningless")
+        return FakeLLM()
+    return OpenAILLM(
+        settings.openai_api_key.get_secret_value(),
+        settings.openai_base_url,
+        settings.llm_model,
+        settings.llm_max_output_tokens,
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("application starting (log_level=%s)", settings.log_level)
@@ -49,6 +62,7 @@ async def lifespan(app: FastAPI):
         socket_timeout=2,
     )
     app.state.embedder = make_embedder()
+    app.state.llm = make_llm()
     purge_task = None
     if settings.purge_enabled:
         purge_task = asyncio.create_task(
