@@ -90,7 +90,7 @@ async def test_response_has_no_vector(app_client, db_session):
     _, c = app_client
     t1, u = await seed(db_session)
     r = await c.get("/search", params={"q": "x"}, headers=auth(u, t1))
-    assert all(set(h) == {"document_id", "position", "content", "score"} for h in r.json())
+    assert all(set(h) == {"document_id", "title", "position", "content", "score"} for h in r.json())
 
 
 async def test_no_token_is_401(app_client):

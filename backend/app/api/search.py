@@ -14,15 +14,17 @@ router = APIRouter(tags=["search"])
 
 class Hit(BaseModel):
     document_id: uuid.UUID
+    title: str
     position: int
     content: str
     score: float
 
 
 SEARCH_SQL = text(
-    "SELECT document_id, position, content, "
-    "1 - (embedding <=> CAST(:q AS vector)) AS score "
-    "FROM chunks ORDER BY embedding <=> CAST(:q AS vector) LIMIT :k"
+    "SELECT c.document_id, d.title, c.position, c.content, "
+    "1 - (c.embedding <=> CAST(:q AS vector)) AS score "
+    "FROM chunks c JOIN documents d ON d.id = c.document_id "
+    "ORDER BY c.embedding <=> CAST(:q AS vector) LIMIT :k"
 )
 
 
@@ -51,5 +53,5 @@ async def search(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     literal = "[" + ",".join(str(x) for x in vec) + "]"
     rows = (await session.execute(SEARCH_SQL, {"q": literal, "k": k})).all()
-    return [Hit(document_id=r.document_id, position=r.position, content=r.content,
+    return [Hit(document_id=r.document_id, title=r.title, position=r.position, content=r.content,
                 score=float(r.score)) for r in rows]

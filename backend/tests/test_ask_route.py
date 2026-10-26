@@ -65,7 +65,7 @@ async def test_answers_with_sources_and_no_chunk_text(ask_client, db_session):
     assert r.status_code == 200
     body = r.json()
     assert body["answer"] == "The answer [1]."
-    assert body["sources"] and set(body["sources"][0]) == {"document_id", "position", "score"}
+    assert body["sources"] and set(body["sources"][0]) == {"document_id", "title", "position", "score"}
     assert len(app.state.llm.calls) == 1
     assert "one text 1" in app.state.llm.calls[0][1]
 

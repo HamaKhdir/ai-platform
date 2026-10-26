@@ -22,6 +22,7 @@ class AskIn(BaseModel):
 
 class Source(BaseModel):
     document_id: uuid.UUID
+    title: str
     position: int
     score: float
 
@@ -58,7 +59,7 @@ async def ask(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     literal = "[" + ",".join(str(x) for x in vec) + "]"
     rows = (await session.execute(SEARCH_SQL, {"q": literal, "k": body.k})).all()
-    hits = [Hit(document_id=r.document_id, position=r.position, content=r.content,
+    hits = [Hit(document_id=r.document_id, title=r.title, position=r.position, content=r.content,
                 score=float(r.score)) for r in rows]
     if not decide([h.score for h in hits], settings.ask_min_score):
         return AskOut(answer=NOT_FOUND, sources=[])
@@ -70,5 +71,5 @@ async def ask(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "answer provider failed") from None
     return AskOut(
         answer=answer,
-        sources=[Source(document_id=h.document_id, position=h.position, score=h.score) for h in hits],
+        sources=[Source(document_id=h.document_id, title=h.title, position=h.position, score=h.score) for h in hits],
     )
