@@ -20,7 +20,8 @@ export function readCookie(name: string): string | null {
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T | null> {
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (UNSAFE.has(method)) {
     const csrf = readCookie('csrf_token')
     if (csrf) headers['X-CSRF-Token'] = csrf
@@ -29,7 +30,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T 
     method,
     headers,
     credentials: 'same-origin',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
   if (res.status === 204) return null
   if (res.status === 503) throw new ApiError(503, 'Service temporarily unavailable')

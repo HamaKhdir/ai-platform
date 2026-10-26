@@ -38,6 +38,25 @@ describe('api.request', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined()
   })
 
+  it('sends FormData as is, without a json content type, and with csrf', async () => {
+    fetchMock.mockImplementation(() => ok())
+    const form = new FormData()
+    form.append('file', new Blob(['hello']), 'a.txt')
+    await request('POST', '/documents/file', form)
+    const init = fetchMock.mock.calls[0][1]
+    expect(init.body).toBe(form)
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(init.headers['X-CSRF-Token']).toBe('abc123')
+  })
+
+  it('still sends plain objects as json', async () => {
+    fetchMock.mockImplementation(() => ok())
+    await request('POST', '/documents', { a: 1 })
+    const init = fetchMock.mock.calls[0][1]
+    expect(init.headers['Content-Type']).toBe('application/json')
+    expect(init.body).toBe('{"a":1}')
+  })
+
   it('maps 401 and 503 to ApiError with safe messages', async () => {
     fetchMock.mockImplementationOnce(() => ok({ detail: 'secret server text' }, 401))
     await expect(request('POST', '/auth/login', {})).rejects.toMatchObject({ status: 401, message: 'Not authenticated' })
