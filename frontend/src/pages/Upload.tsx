@@ -36,22 +36,32 @@ export default function Upload() {
     }
   }
 
+  const field =
+    'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100'
+
   return (
     <section>
-      <h1>Upload</h1>
-      <form onSubmit={onSubmit}>
-        <label>
+      <h1 className="text-2xl font-semibold text-slate-900">Upload</h1>
+      <p className="mt-1 text-sm text-slate-500">Add a document so it can be searched.</p>
+      <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <label className="block text-sm font-medium text-slate-700">
           Title
-          <input value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} required />
+          <input className={field} value={title} maxLength={500} onChange={(e) => setTitle(e.target.value)} required />
         </label>
-        <label>
+        <label className="block text-sm font-medium text-slate-700">
           Text
-          <textarea value={text} maxLength={200000} onChange={(e) => setText(e.target.value)} required />
+          <textarea className={`${field} min-h-48`} value={text} maxLength={200000} onChange={(e) => setText(e.target.value)} required />
         </label>
-        <button type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Upload'}</button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-full rounded-md bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60 sm:w-auto"
+        >
+          {busy ? 'Uploading…' : 'Upload'}
+        </button>
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {done && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">Document uploaded</p>}
       </form>
-      {error && <p role="alert">{error}</p>}
-      {done && <p role="status">Document uploaded</p>}
     </section>
   )
 }

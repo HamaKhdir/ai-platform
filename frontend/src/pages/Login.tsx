@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api'
+import { APP_NAME } from '../brand'
 import { useAuth } from '../auth'
 
 function messageFor(e: unknown): string {
@@ -38,23 +39,37 @@ export default function Login() {
     }
   }
 
+  const field =
+    'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100'
+
   return (
-    <form onSubmit={onSubmit}>
-      <h1>Login</h1>
-      <label>
-        Organisation
-        <input value={slug} onChange={(e) => setSlug(e.target.value)} required />
-      </label>
-      <label>
-        Email
-        <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </label>
-      <label>
-        Password
-        <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-    </form>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div>
+          <p className="text-sm font-semibold text-brand-700">{APP_NAME}</p>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-900">Login</h1>
+        </div>
+        <label className="block text-sm font-medium text-slate-700">
+          Organisation
+          <input className={field} value={slug} onChange={(e) => setSlug(e.target.value)} required />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Email
+          <input className={field} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Password
+          <input className={field} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+        >
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </div>
   )
 }

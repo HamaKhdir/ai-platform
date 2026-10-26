@@ -15,7 +15,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return <p>Loading…</p>
   // UI convenience only: the backend enforces admin access.
   if (user?.role !== 'admin') return <Navigate to="/search" replace />
   return <>{children}</>
