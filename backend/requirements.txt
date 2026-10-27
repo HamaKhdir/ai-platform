@@ -12,3 +12,4 @@ redis>=5,<8
 httpx>=0.27,<1
 tiktoken>=0.8,<1
 python-multipart==0.0.32
+defusedxml==0.7.1
