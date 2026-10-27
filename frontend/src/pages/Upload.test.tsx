@@ -119,4 +119,17 @@ describe('Upload', () => {
     expect(alert).toHaveTextContent(text)
     expect(alert).not.toHaveTextContent('secret')
   })
+
+  it('shows a hint until a file is chosen and resets the input after upload', async () => {
+    setup(201, { id: 'x' })
+    const u = await openFileTab()
+    expect(screen.getByText('Choose a file first.')).toBeInTheDocument()
+    const input = screen.getByLabelText('File') as HTMLInputElement
+    await u.upload(input, new File(['hi'], 'a.txt', { type: 'text/plain' }))
+    expect(screen.queryByText('Choose a file first.')).toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Upload file' }))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect((screen.getByLabelText('File') as HTMLInputElement).files).toHaveLength(0)
+    expect(screen.getByText('Choose a file first.')).toBeInTheDocument()
+  })
 })

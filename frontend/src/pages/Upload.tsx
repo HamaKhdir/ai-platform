@@ -24,6 +24,7 @@ export default function Upload() {
   const [mode, setMode] = useState<'text' | 'file'>('text')
   const [fileTitle, setFileTitle] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [fileKey, setFileKey] = useState(0)
 
   async function onSubmit(ev: FormEvent) {
     ev.preventDefault()
@@ -56,6 +57,7 @@ export default function Upload() {
       setDone(true)
       setFile(null)
       setFileTitle('')
+      setFileKey((k) => k + 1)
     } catch (e) {
       setError(messageFor(e, true))
     } finally {
@@ -89,13 +91,15 @@ export default function Upload() {
           <label className="block text-sm font-medium text-slate-700">
             File
             <input
+              key={fileKey}
               type="file"
               accept=".txt,.md"
-              className="mt-1 block w-full text-sm"
+              className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-700"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </label>
           <p className="text-xs text-slate-500">Supported: TXT, MD (up to 2 MB)</p>
+          {!file && <p className="text-xs text-slate-500">Choose a file first.</p>}
           <label className="block text-sm font-medium text-slate-700">
             File title (optional)
             <input className={field} value={fileTitle} maxLength={500} onChange={(e) => setFileTitle(e.target.value)} />
