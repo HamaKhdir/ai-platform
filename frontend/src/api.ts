@@ -1,4 +1,4 @@
-const KNOWN_CODES = new Set(['exists', 'last_admin', 'not_found', 'weak_password'])
+const KNOWN_CODES = new Set(['exists', 'last_admin', 'not_found', 'weak_password', 'budget_exceeded'])
 
 export class ApiError extends Error {
   status: number

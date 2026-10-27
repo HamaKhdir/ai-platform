@@ -74,4 +74,18 @@ describe('Ask', () => {
     await ask()
     expect(await screen.findByRole('button', { name: 'Thinking…' })).toBeDisabled()
   })
+
+  it('explains that the monthly limit is reached', async () => {
+    setup(429, { detail: 'budget_exceeded' })
+    await ask()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Monthly question limit reached')
+  })
+
+  it('keeps the generic message for a plain 429', async () => {
+    setup(429, { detail: 'too many questions' })
+    await ask()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Too many questions')
+    expect(alert).not.toHaveTextContent('Monthly')
+  })
 })

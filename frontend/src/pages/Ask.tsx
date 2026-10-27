@@ -7,6 +7,7 @@ type Answer = { answer: string; sources: Source[] }
 
 function messageFor(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === 'budget_exceeded') return 'Monthly question limit reached'
     if (e.status === 429) return 'Too many questions, try again later'
     if (e.status === 502 || e.status === 503) return 'The assistant is temporarily unavailable'
   }
