@@ -299,3 +299,15 @@
 - **پلانی بەرهەمی ١ (ماوە):** لیستی بەڵگەنامە + `visibility` ← سڕینەوە (UK GDPR) ← بودجەی مانگانە بۆ tenant ← لابردنی توکن لە body ی login ← مێژووی چات و white-label.
 - **سنوور:** `ask_min_score=0.25` لەسەر داتای ڕاستەقینە نەپێوراوە (CV ی docx score 0.279 هێنا، زۆر نزیک).
 - **سنوور:** وەشانی Node 20 ی `actions/setup-node@v4` لە CI ئاگادارکردنەوە دەدات.
+
+## ٣١. بودجە، بەکارهێنان، سڕینەوە و ئەمنی login
+
+- بودجەی ڕەقی مانگانە: `usage` (RLS، بێ DELETE بۆ app_runtime)، `reserve_question` ئەتۆمی (`ON CONFLICT ... WHERE questions < limit`)، `429 budget_exceeded`؛ `NOT_FOUND` و شکستی provider ناژمێردرێن؛ مانگ بە UTC.
+- `GET /usage` (admin) و دێڕی "Questions this month" لە Ask؛ token ی LLM لە پشت پەردە تۆمار دەکرێت (`last_usage`).
+- `GET /documents` و `DELETE /documents/{id}` (admin، chunks بە CASCADE) و پەڕەی Documents بە دوو قۆناغی سڕینەوە.
+- `.docx`: `defusedxml`، سنووری ZIP، و خوێندنەوەی بە سنوور.
+- `login_returns_tokens`: لە prod دەبێت `false` (validator)؛ پشتڕاستکراوە بە براوزەر: login بێ توکن، refresh بە cookie.
+- **سنوور:** قفڵی ڕیزی `usage` تا کۆتایی request دەمێنێتەوە، بۆیە پرسیارە هاوکاتەکانی هەمان tenant یەک بەدوای یەک دەڕۆن.
+- **سنوور:** `last_usage` لەسەر نموونەی هاوبەشی LLM ە و لە هاوکاتیدا ڕەنگە تێکەڵ بێت (تەنها بۆ تۆمار).
+- **سنوور:** audit log بۆ سڕینەوە نییە؛ بەڵگەنامە کۆنەکان `source_type`/`char_count` یان نییە.
+- **ماوە:** audit log، PDF/OCR بە feature flag، مێژووی چات، ویجێتی گشتی (دواخراو).
