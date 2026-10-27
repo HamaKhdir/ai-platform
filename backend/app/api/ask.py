@@ -11,6 +11,7 @@ from app.core.embedding import EmbeddingError
 from app.core.llm import LLMError
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.services.ask import NOT_FOUND, build_prompt, decide
+from app.services.usage import add_tokens, release_question, reserve_question
 
 router = APIRouter(tags=["ask"])
 
@@ -53,6 +54,8 @@ async def ask(
         ) from None
     except LimiterUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
+    if not await reserve_question(session, tenant_id, settings.monthly_question_limit):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "budget_exceeded")
     try:
         (vec,) = await request.app.state.embedder.embed([body.q])
     except EmbeddingError:
@@ -62,6 +65,7 @@ async def ask(
     hits = [Hit(document_id=r.document_id, title=r.title, position=r.position, content=r.content,
                 score=float(r.score)) for r in rows]
     if not decide([h.score for h in hits], settings.ask_min_score):
+        await release_question(session, tenant_id)
         return AskOut(answer=NOT_FOUND, sources=[])
     hits = [h for h in hits if h.score >= settings.ask_min_score]
     system, user = build_prompt(body.q, hits)
@@ -69,6 +73,9 @@ async def ask(
         answer = await request.app.state.llm.complete(system, user)
     except LLMError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "answer provider failed") from None
+    usage = getattr(request.app.state.llm, "last_usage", None)
+    if usage:
+        await add_tokens(session, tenant_id, usage[0], usage[1])
     return AskOut(
         answer=answer,
         sources=[Source(document_id=h.document_id, title=h.title, position=h.position, score=h.score) for h in hits],

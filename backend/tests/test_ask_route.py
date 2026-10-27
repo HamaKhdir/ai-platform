@@ -100,6 +100,7 @@ async def test_low_score_chunks_are_not_sent_or_returned(ask_client, db_session,
     class Strict:
         ask_min_score = 0.999
         ask_max_k = 8
+        monthly_question_limit = 500
 
     monkeypatch.setattr(ask_module, "get_settings", lambda: Strict())
     app, c = ask_client
@@ -112,3 +113,66 @@ async def test_low_score_chunks_are_not_sent_or_returned(ask_client, db_session,
     sent = app.state.llm.calls[0][1]
     assert sent.count("<document id=") == 1
     assert "one text 1" in sent and "one text 0" not in sent and "one text 2" not in sent
+
+
+async def _used(db_session):
+    from sqlalchemy import text
+
+    row = (await db_session.execute(text("SELECT questions FROM usage"))).first()
+    return row.questions if row else 0
+
+
+async def test_answered_question_is_counted_once(ask_client, db_session):
+    _, c = ask_client
+    t1, u = await seed(db_session)
+    assert (await c.post("/ask", json={"q": "one text 1"}, headers=auth(u, t1))).status_code == 200
+    assert await _used(db_session) == 1
+
+
+async def test_not_found_is_not_counted(ask_client, db_session):
+    _, c = ask_client
+    t1, u = await seed(db_session, n1=0)
+    await c.post("/ask", json={"q": "anything"}, headers=auth(u, t1))
+    assert await _used(db_session) == 0
+
+
+async def test_llm_failure_is_not_counted(ask_client, db_session):
+    app, c = ask_client
+    app.state.llm = FailingLLM()
+    t1, u = await seed(db_session)
+    assert (await c.post("/ask", json={"q": "one text 1"}, headers=auth(u, t1))).status_code == 502
+    assert await _used(db_session) == 0
+
+
+async def test_budget_exceeded_is_429_and_skips_the_llm(ask_client, db_session, monkeypatch):
+    from app.api import ask as ask_module
+    from app.core.config import get_settings
+
+    real = get_settings()
+
+    class One:
+        ask_min_score = real.ask_min_score
+        ask_max_k = real.ask_max_k
+        monthly_question_limit = 1
+
+    monkeypatch.setattr(ask_module, "get_settings", lambda: One())
+    app, c = ask_client
+    t1, u = await seed(db_session)
+    ok = await c.post("/ask", json={"q": "one text 1"}, headers=auth(u, t1))
+    assert ok.status_code == 200
+    r = await c.post("/ask", json={"q": "one text 1"}, headers=auth(u, t1))
+    assert r.status_code == 429 and r.json()["detail"] == "budget_exceeded"
+    assert len(app.state.llm.calls) == 1
+
+
+async def test_token_usage_is_recorded_from_the_llm(ask_client, db_session):
+    from sqlalchemy import text
+
+    app, c = ask_client
+    app.state.llm.last_usage = (7, 3)
+    t1, u = await seed(db_session)
+    assert (await c.post("/ask", json={"q": "one text 1"}, headers=auth(u, t1))).status_code == 200
+    row = (await db_session.execute(
+        text("SELECT llm_prompt_tokens AS p, llm_completion_tokens AS c FROM usage")
+    )).one()
+    assert (row.p, row.c) == (7, 3)
