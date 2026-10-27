@@ -168,3 +168,9 @@ def test_ask_defaults():
 def test_ask_settings_are_bounded(field, bad):
     with pytest.raises(ValidationError):
         _settings(**{field: bad})
+
+
+def test_monthly_question_limit_default_and_bound():
+    assert _settings().monthly_question_limit == 500
+    with pytest.raises(ValidationError):
+        _settings(monthly_question_limit=0)

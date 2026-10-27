@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=500, ge=1, le=2000)
     ask_min_score: float = Field(default=0.25, ge=0.0, le=1.0)
     ask_max_k: int = Field(default=8, ge=1, le=20)
+    monthly_question_limit: int = Field(default=500, ge=1)
     forwarded_allow_ips: str = "127.0.0.1"
     cookie_auth_path: str = "/auth"
     access_cookie_max_age: int = 900
