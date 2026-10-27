@@ -17,6 +17,7 @@ async def ingest_document(
     embedder: Embedder,
     max_tokens: int = 500,
     overlap: int = 75,
+    source_type: str | None = None,
 ) -> uuid.UUID:
     pieces = split(text, max_tokens, overlap)
     if not pieces:
@@ -24,7 +25,7 @@ async def ingest_document(
     vectors: list[list[float]] = []
     for i in range(0, len(pieces), BATCH):  # all batches finish before any write
         vectors.extend(await embedder.embed(pieces[i : i + BATCH]))
-    doc = Document(tenant_id=tenant_id, title=title)
+    doc = Document(tenant_id=tenant_id, title=title, source_type=source_type, char_count=len(text))
     session.add(doc)
     await session.flush()
     for i, (content, vec) in enumerate(zip(pieces, vectors, strict=True)):

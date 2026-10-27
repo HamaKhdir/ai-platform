@@ -46,7 +46,7 @@ async def create_document(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     embedder = request.app.state.embedder
     try:
-        doc_id = await ingest_document(session, tenant_id, body.title, body.text, embedder)
+        doc_id = await ingest_document(session, tenant_id, body.title, body.text, embedder, source_type="text")
     except EmbeddingError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     except ValueError:
@@ -87,7 +87,9 @@ async def upload_document_file(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "unavailable") from None
     final_title = (title.strip() or name.rsplit(".", 1)[0])[:500] or "Untitled"
     try:
-        doc_id = await ingest_document(session, tenant_id, final_title, text, request.app.state.embedder)
+        doc_id = await ingest_document(session, tenant_id, final_title, text, request.app.state.embedder,
+            source_type=name.rsplit(".", 1)[-1].lower(),
+        )
     except EmbeddingError:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "embedding provider failed") from None
     except ValueError:
