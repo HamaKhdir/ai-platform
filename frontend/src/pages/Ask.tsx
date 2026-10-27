@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, request } from '../api'
+import UsageBar from './UsageBar'
 
 type Source = { document_id: string; title: string; position: number; score: number }
 type Answer = { answer: string; sources: Source[] }
@@ -19,6 +20,7 @@ export default function Ask() {
   const [result, setResult] = useState<Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [usageKey, setUsageKey] = useState(0)
 
   async function onSubmit(ev: FormEvent) {
     ev.preventDefault()
@@ -26,6 +28,7 @@ export default function Ask() {
     setError(null)
     try {
       setResult(await request<Answer>('POST', '/ask', { q: q.trim() }))
+      setUsageKey((k) => k + 1)
     } catch (e) {
       setResult(null)
       setError(messageFor(e))
@@ -37,6 +40,7 @@ export default function Ask() {
   return (
     <section>
       <h1 className="text-2xl font-semibold text-slate-900">Ask</h1>
+      <UsageBar refreshKey={usageKey} />
       <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="block flex-1 text-sm font-medium text-slate-700">
           Question

@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Ask from './Ask'
 
+const auth = vi.hoisted(() => ({ role: 'member' as 'admin' | 'member' }))
+vi.mock('../auth', () => ({ useAuth: () => ({ user: { role: auth.role } }) }))
+
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }))
 
