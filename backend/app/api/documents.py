@@ -3,7 +3,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_tenant_id, get_documents_limiter, require_admin
@@ -119,3 +119,15 @@ async def list_documents(
         id=d.id, title=d.title, source_type=d.source_type,
         char_count=d.char_count, created_at=d.created_at,
     ) for d in rows]
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(
+    document_id: uuid.UUID,
+    session: AsyncSession = Depends(require_admin),
+) -> None:
+    result = await session.execute(
+        delete(Document).where(Document.id == document_id).returning(Document.id)
+    )
+    if result.first() is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
