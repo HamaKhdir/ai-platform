@@ -8,12 +8,13 @@ from app.api.deps import get_current_tenant_id, get_documents_limiter, require_a
 from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
 from app.core.rate_limit import LimiterUnavailable, RateLimited
+from app.services.extract import ExtractError, extract_docx
 from app.services.ingest import ingest_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 MAX_CHARS = get_settings().max_document_chars
 MAX_FILE_BYTES = 2 * 1024 * 1024
-ALLOWED_SUFFIXES = (".txt", ".md")
+ALLOWED_SUFFIXES = (".txt", ".md", ".docx")
 
 
 class DocumentIn(BaseModel):
@@ -69,9 +70,9 @@ async def upload_document_file(
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "file too large")
     try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "file is not valid utf-8 text") from None
+        text = extract_docx(raw) if name.lower().endswith(".docx") else raw.decode("utf-8")
+    except (UnicodeDecodeError, ExtractError):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "file could not be read as text") from None
     if len(text) > MAX_CHARS:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "document too long")
     ip = request.client.host if request.client else "unknown"

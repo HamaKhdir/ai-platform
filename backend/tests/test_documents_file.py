@@ -70,3 +70,27 @@ async def test_file_size_limit_is_separate_from_char_limit(app_client, db_sessio
     r = await c.post("/documents/file", files=_files("a.txt", b"x" * 11), headers=auth(u, t1))
     assert r.status_code == 413
     assert (await c.post("/documents/file", files=_files("b.txt", b"x" * 10), headers=auth(u, t1))).status_code == 201
+
+
+async def test_docx_upload_extracts_text_and_uses_file_name(app_client, db_session):
+    from tests.test_extract import make_docx, para
+
+    _, c = app_client
+    t1, _, u = await seed(db_session)
+    data = make_docx(para("Office opens at 9am"))
+    r = await c.post("/documents/file", files=_files("Hours.docx", data), headers=auth(u, t1))
+    assert r.status_code == 201
+    assert await _title(db_session, r.json()["id"]) == "Hours"
+    row = (await db_session.execute(text("SELECT content FROM chunks WHERE document_id = :i"),
+                                    {"i": r.json()["id"]})).first()
+    assert row is not None and "Office opens at 9am" in row.content
+
+
+async def test_bad_or_empty_docx_is_422(app_client, db_session):
+    from tests.test_extract import make_docx, para
+
+    _, c = app_client
+    t1, _, u = await seed(db_session)
+    bad = await c.post("/documents/file", files=_files("x.docx", b"not a zip"), headers=auth(u, t1))
+    empty = await c.post("/documents/file", files=_files("e.docx", make_docx(para(""))), headers=auth(u, t1))
+    assert bad.status_code == 422 and empty.status_code == 422
