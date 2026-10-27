@@ -1,13 +1,16 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_tenant_id, get_documents_limiter, require_admin
 from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
 from app.core.rate_limit import LimiterUnavailable, RateLimited
+from app.models import Document
 from app.services.extract import ExtractError, extract_docx
 from app.services.ingest import ingest_document
 
@@ -24,6 +27,14 @@ class DocumentIn(BaseModel):
 
 class DocumentOut(BaseModel):
     id: uuid.UUID
+
+
+class DocumentItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    source_type: str | None
+    char_count: int | None
+    created_at: datetime
 
 
 @router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
@@ -95,3 +106,16 @@ async def upload_document_file(
     except ValueError:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "document has no text") from None
     return DocumentOut(id=doc_id)
+
+
+@router.get("", response_model=list[DocumentItem])
+async def list_documents(
+    session: AsyncSession = Depends(require_admin),
+) -> list[DocumentItem]:
+    rows = (await session.execute(
+        select(Document).order_by(Document.created_at.desc(), Document.id.desc()).limit(200)
+    )).scalars().all()
+    return [DocumentItem(
+        id=d.id, title=d.title, source_type=d.source_type,
+        char_count=d.char_count, created_at=d.created_at,
+    ) for d in rows]
