@@ -282,3 +282,23 @@ async def test_failed_login_sets_no_cookies(client, db_session):
     r = await client.post("/auth/login", json=_body(password="wrong-password-123"))
     assert r.status_code == 401
     assert r.headers.get_list("set-cookie") == []
+
+
+async def test_login_body_has_no_tokens_when_flag_is_off(client, db_session, monkeypatch):
+    from app.api import auth as auth_module
+    from app.core.config import get_settings
+
+    real = get_settings()
+
+    class Off:
+        login_returns_tokens = False
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+    monkeypatch.setattr(auth_module, "get_settings", lambda: Off())
+    await _seed(db_session)
+    r = await client.post("/auth/login", json=_body())
+    assert r.status_code == 200
+    assert "access_token" not in r.json() and "refresh_token" not in r.json()
+    assert set(_set_cookies(r)) == {"access_token", "refresh_token", "csrf_token"}

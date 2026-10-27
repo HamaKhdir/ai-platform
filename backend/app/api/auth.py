@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.deps import get_limiter, get_session_factory
+from app.core.config import get_settings
 from app.core.cookies import set_auth_cookies
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.core.refresh import issue
@@ -27,12 +28,12 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    access_token: str | None = None
     token_type: str = "bearer"
 
 
 class LoginResponse(TokenResponse):
-    refresh_token: str
+    refresh_token: str | None = None
 
 
 def _invalid() -> HTTPException:
@@ -60,7 +61,7 @@ async def _find_user(session: AsyncSession, slug: str, email: str):
     return tenant_id, row
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, response_model_exclude_none=True)
 async def login(
     body: LoginRequest,
     request: Request,
@@ -106,4 +107,6 @@ async def login(
     if token is None or refresh_raw is None:
         raise _invalid()
     set_auth_cookies(response, token, refresh_raw)
+    if not get_settings().login_returns_tokens:
+        return LoginResponse()
     return LoginResponse(access_token=token, refresh_token=refresh_raw)

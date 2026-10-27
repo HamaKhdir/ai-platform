@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     ask_min_score: float = Field(default=0.25, ge=0.0, le=1.0)
     ask_max_k: int = Field(default=8, ge=1, le=20)
     monthly_question_limit: int = Field(default=500, ge=1)
+    login_returns_tokens: bool = True
     forwarded_allow_ips: str = "127.0.0.1"
     cookie_auth_path: str = "/auth"
     access_cookie_max_age: int = 900
@@ -61,6 +62,8 @@ class Settings(BaseSettings):
             raise ValueError("embedder_provider=fake is not allowed in prod")
         if self.app_env == "prod" and self.llm_provider == "fake":
             raise ValueError("llm_provider=fake is not allowed in prod")
+        if self.app_env == "prod" and self.login_returns_tokens:
+            raise ValueError("login_returns_tokens=true is not allowed in prod")
         if not self.cookie_auth_path.startswith("/") or (
             len(self.cookie_auth_path) > 1 and self.cookie_auth_path.endswith("/")
         ):
