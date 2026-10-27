@@ -17,9 +17,18 @@ class FakeLLM:
     """Deterministic and offline: tests never send text to a provider."""
 
     model_name = "fake-llm"
+    last_usage: tuple[int, int] | None = (0, 0)
 
     async def complete(self, system: str, user: str) -> str:
         return "FAKE ANSWER"
+
+
+def _usage(body: object) -> tuple[int, int] | None:
+    try:
+        u = body["usage"]  # type: ignore[index]
+        return int(u["prompt_tokens"]), int(u["completion_tokens"])
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 class OpenAILLM:
@@ -38,6 +47,7 @@ class OpenAILLM:
         self._max = max_output_tokens
         self._transport = transport
         self._retries = retries
+        self.last_usage: tuple[int, int] | None = None
 
     async def complete(self, system: str, user: str) -> str:
         body = {
@@ -69,5 +79,6 @@ class OpenAILLM:
                     raise LLMError("provider returned an unreadable body") from None
                 if not isinstance(content, str) or not content.strip():
                     raise LLMError("provider returned an empty answer")
+                self.last_usage = _usage(r.json())
                 return content.strip()
         raise LLMError(f"provider unavailable ({last})")

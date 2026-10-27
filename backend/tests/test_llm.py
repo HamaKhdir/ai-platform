@@ -76,3 +76,28 @@ async def test_errors_never_contain_key_or_prompt():
         await _llm(lambda req: httpx.Response(500)).complete("SECRET-SYSTEM", "SECRET-USER")
     msg = str(exc.value)
     assert KEY not in msg and "SECRET" not in msg
+
+
+def _with_usage(usage):
+    body = {"choices": [{"message": {"content": "hi"}}]}
+    if usage is not None:
+        body["usage"] = usage
+    return httpx.Response(200, json=body)
+
+
+async def test_usage_is_recorded_from_the_provider():
+    llm = _llm(lambda req: _with_usage({"prompt_tokens": 12, "completion_tokens": 5}))
+    assert llm.last_usage is None
+    await llm.complete("s", "u")
+    assert llm.last_usage == (12, 5)
+
+
+async def test_missing_or_bad_usage_is_none_not_an_error():
+    for usage in (None, {"prompt_tokens": "x"}, {"other": 1}):
+        llm = _llm(lambda req, u=usage: _with_usage(u))
+        assert await llm.complete("s", "u") == "hi"
+        assert llm.last_usage is None
+
+
+async def test_fake_llm_reports_zero_usage():
+    assert FakeLLM().last_usage == (0, 0)
