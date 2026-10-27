@@ -6,8 +6,8 @@ function messageFor(e: unknown, file = false): string {
   if (e instanceof ApiError) {
     if (e.status === 403) return 'Admin access required'
     if (file && e.status === 413) return 'File is too large (max 2 MB)'
-    if (file && e.status === 415) return 'Only .txt and .md files are supported'
-    if (file && e.status === 422) return 'The file is not valid UTF-8 text, or has no text'
+    if (file && e.status === 415) return 'Only .txt, .md and .docx files are supported'
+    if (file && e.status === 422) return 'The file could not be read as text, or has no text'
     if (e.status === 422) return 'Document has no text'
     if (e.status === 429) return 'Too many uploads, try again later'
     if (e.status === 502 || e.status === 503) return 'Upload is temporarily unavailable'
@@ -93,12 +93,12 @@ export default function Upload() {
             <input
               key={fileKey}
               type="file"
-              accept=".txt,.md"
+              accept=".txt,.md,.docx"
               className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-700"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </label>
-          <p className="text-xs text-slate-500">Supported: TXT, MD (up to 2 MB)</p>
+          <p className="text-xs text-slate-500">Supported: TXT, MD, DOCX (up to 2 MB)</p>
           {!file && <p className="text-xs text-slate-500">Choose a file first.</p>}
           <label className="block text-sm font-medium text-slate-700">
             File title (optional)

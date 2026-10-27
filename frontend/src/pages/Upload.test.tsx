@@ -108,8 +108,8 @@ describe('Upload', () => {
 
   it.each([
     [413, 'too large'],
-    [415, 'Only .txt and .md'],
-    [422, 'not valid UTF-8'],
+    [415, 'Only .txt, .md and .docx'],
+    [422, 'could not be read as text'],
   ])('maps file error %i to a safe message', async (status, text) => {
     setup(status, { detail: 'internal secret' })
     const u = await openFileTab()
@@ -131,5 +131,12 @@ describe('Upload', () => {
     expect(await screen.findByRole('status')).toBeInTheDocument()
     expect((screen.getByLabelText('File') as HTMLInputElement).files).toHaveLength(0)
     expect(screen.getByText('Choose a file first.')).toBeInTheDocument()
+  })
+
+  it('only offers the supported file types in the file chooser', async () => {
+    setup(201, {})
+    await openFileTab()
+    expect(screen.getByLabelText('File')).toHaveAttribute('accept', '.txt,.md,.docx')
+    expect(screen.getByText('Supported: TXT, MD, DOCX (up to 2 MB)')).toBeInTheDocument()
   })
 })
