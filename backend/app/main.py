@@ -15,6 +15,7 @@ from app.api.logout import router as logout_router
 from app.api.me import router as me_router
 from app.api.search import router as search_router
 from app.api.token_refresh import router as refresh_router
+from app.api.usage import router as usage_router
 from app.core.config import get_settings
 from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
 from app.core.llm import LLM, FakeLLM, OpenAILLM
@@ -90,5 +91,6 @@ app.include_router(me_router)
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(ask_router)
+app.include_router(usage_router)
 app.include_router(logout_router)
 app.include_router(refresh_router)
