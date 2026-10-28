@@ -23,7 +23,7 @@ async def test_lists_newest_first(app_client, db_session):
     r = await c.get("/audit", headers=auth(u, t1))
     assert r.status_code == 200
     assert [x["target_title"] for x in r.json()] == ["New", "Old"]
-    assert set(r.json()[0]) == {"id", "user_id", "action", "target_id", "target_title", "created_at"}
+    assert set(r.json()[0]) == {"id", "user_id", "user_email", "action", "target_id", "target_title", "created_at"}
 
 
 async def test_other_tenants_entries_are_hidden(app_client, db_session):
@@ -54,3 +54,13 @@ async def test_result_is_capped(app_client, db_session, monkeypatch):
     await db_session.commit()
     r = await c.get("/audit", headers=auth(u, t1))
     assert [x["target_title"] for x in r.json()] == ["D3", "D2"]
+
+
+async def test_shows_the_admins_email_or_none_for_an_unknown_user(app_client, db_session):
+    app, c = app_client
+    app.include_router(router)
+    t1, _, u = await seed(db_session)
+    db_session.add_all([_row(t1.id, u.id, "Known", 2), _row(t1.id, uuid4(), "Gone", 1)])
+    await db_session.commit()
+    body = (await c.get("/audit", headers=auth(u, t1))).json()
+    assert [(x["target_title"], x["user_email"]) for x in body] == [("Known", "a@x.com"), ("Gone", None)]
