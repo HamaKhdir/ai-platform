@@ -35,7 +35,7 @@ describe('Activity', () => {
 
   it('shows an empty message', async () => {
     setup(200, [])
-    expect(await screen.findByText('No activity yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No activity yet. Deleted documents will appear here.')).toBeInTheDocument()
   })
 
   it('shows a safe message on failure', async () => {

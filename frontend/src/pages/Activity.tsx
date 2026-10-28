@@ -34,7 +34,7 @@ export default function Activity() {
       <h1 className="text-2xl font-semibold text-slate-900">Activity</h1>
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {rows === null && !error && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
-      {rows !== null && rows.length === 0 && <p className="mt-4 text-sm text-slate-500">No activity yet.</p>}
+      {rows !== null && rows.length === 0 && <p className="mt-4 text-sm text-slate-500">No activity yet. Deleted documents will appear here.</p>}
       {rows !== null && rows.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
