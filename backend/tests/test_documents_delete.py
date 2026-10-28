@@ -49,3 +49,27 @@ async def test_member_is_403_and_no_token_is_401(app_client, db_session):
     assert (await c.delete(f"/documents/{doc_id}", headers=auth(u, t1))).status_code == 403
     assert (await c.delete(f"/documents/{doc_id}")).status_code == 401
     assert await _count(db_session, "documents") == 1
+
+
+async def _audit(s):
+    q = "SELECT user_id, action, target_id, target_title, tenant_id FROM audit_log"
+    return (await s.execute(text(q))).all()
+
+
+async def test_delete_writes_an_audit_row(app_client, db_session):
+    _, c = app_client
+    t1, _, u = await seed(db_session)
+    doc_id = await _doc_with_chunk(db_session, t1.id, "Policy")
+    assert (await c.delete(f"/documents/{doc_id}", headers=auth(u, t1))).status_code == 204
+    (row,) = await _audit(db_session)
+    assert (row.user_id, row.action, row.target_id, row.target_title, row.tenant_id) == (
+        u.id, "document.delete", doc_id, "Policy", t1.id)
+
+
+async def test_failed_deletes_write_no_audit_row(app_client, db_session):
+    _, c = app_client
+    t1, t2, u = await seed(db_session)
+    other = await _doc_with_chunk(db_session, t2.id, "Secret")
+    await c.delete(f"/documents/{uuid.uuid4()}", headers=auth(u, t1))
+    await c.delete(f"/documents/{other}", headers=auth(u, t1))
+    assert await _audit(db_session) == []

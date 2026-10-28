@@ -6,11 +6,16 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_tenant_id, get_documents_limiter, require_admin
+from app.api.deps import (
+    get_current_tenant_id,
+    get_current_user_id,
+    get_documents_limiter,
+    require_admin,
+)
 from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
 from app.core.rate_limit import LimiterUnavailable, RateLimited
-from app.models import Document
+from app.models import AuditLog, Document
 from app.services.extract import ExtractError, extract_docx
 from app.services.ingest import ingest_document
 
@@ -125,9 +130,14 @@ async def list_documents(
 async def delete_document(
     document_id: uuid.UUID,
     session: AsyncSession = Depends(require_admin),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    tenant_id: uuid.UUID = Depends(get_current_tenant_id),
 ) -> None:
     result = await session.execute(
-        delete(Document).where(Document.id == document_id).returning(Document.id)
+        delete(Document).where(Document.id == document_id).returning(Document.id, Document.title)
     )
-    if result.first() is None:
+    row = result.first()
+    if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    session.add(AuditLog(tenant_id=tenant_id, user_id=user_id, action="document.delete",
+                         target_id=row.id, target_title=row.title))

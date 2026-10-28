@@ -17,7 +17,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 
-TRUNCATE_ALL = "TRUNCATE chunks, documents, refresh_tokens, usage, users, tenants"
+TRUNCATE_ALL = "TRUNCATE audit_log, chunks, documents, refresh_tokens, usage, users, tenants"
 
 
 @pytest.fixture(scope="session", autouse=True)
