@@ -26,6 +26,7 @@ export default function Layout() {
       <NavLink to="/ask" className={link} onClick={() => setOpen(false)}>Ask</NavLink>
       {user?.role === 'admin' && <NavLink to="/upload" className={link} onClick={() => setOpen(false)}>Upload</NavLink>}
       {user?.role === 'admin' && <NavLink to="/documents" className={link} onClick={() => setOpen(false)}>Documents</NavLink>}
+      {user?.role === 'admin' && <NavLink to="/activity" className={link} onClick={() => setOpen(false)}>Activity</NavLink>}
       {user?.role === 'admin' && <NavLink to="/search" className={link} onClick={() => setOpen(false)}>Raw search</NavLink>}
       {user?.role === 'admin' && <NavLink to="/users" className={link} onClick={() => setOpen(false)}>Users</NavLink>}
     </>
