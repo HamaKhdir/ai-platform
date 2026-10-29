@@ -23,5 +23,12 @@ services:
       APP_ENV: ${APP_ENV}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       EMBEDDER_PROVIDER: ${EMBEDDER_PROVIDER:-openai}
+      FILE_STORE: ${FILE_STORE:-local}
+      FILE_STORE_PATH: /data/uploads
     ports:
       - "127.0.0.1:8001:8000"
+    volumes:
+      - uploads_data:/data/uploads
+
+volumes:
+  uploads_data:

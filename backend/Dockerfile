@@ -28,6 +28,8 @@ RUN groupadd --system --gid 10001 app \
 
 WORKDIR /app
 
+RUN mkdir -p /data/uploads && chown app:app /data/uploads && chmod 700 /data/uploads
+
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/tiktoken /opt/tiktoken
 ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
