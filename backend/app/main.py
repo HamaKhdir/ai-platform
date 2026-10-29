@@ -19,6 +19,7 @@ from app.api.token_refresh import router as refresh_router
 from app.api.usage import router as usage_router
 from app.core.config import get_settings
 from app.core.embedding import Embedder, FakeEmbedder, OpenAIEmbedder
+from app.core.filestore import FileStore, LocalFileStore
 from app.core.llm import LLM, FakeLLM, OpenAILLM
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdMiddleware
@@ -39,6 +40,13 @@ def make_embedder() -> Embedder:
         settings.openai_base_url,
         settings.openai_embedding_model,
     )
+
+
+def make_file_store() -> FileStore:
+    if settings.file_store == "azure":
+        raise NotImplementedError("azure file store is not implemented yet")
+    logger.warning("using the LOCAL file store: not for production")
+    return LocalFileStore(settings.file_store_path)
 
 
 def make_llm() -> LLM:
@@ -66,6 +74,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.embedder = make_embedder()
     app.state.llm = make_llm()
+    app.state.files = make_file_store()
     purge_task = None
     if settings.purge_enabled:
         purge_task = asyncio.create_task(

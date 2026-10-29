@@ -87,7 +87,10 @@ def test_fake_embedder_is_rejected_in_prod():
         Settings(
             _env_file=None,
             jwt_secret="not-a-real-jwt-secret-for-tests",
-            **{**BASE, "app_env": "prod", "login_returns_tokens": False, "embedder_provider": "fake"},
+            **{
+                **BASE, "app_env": "prod", "login_returns_tokens": False,
+                "file_store": "azure", "embedder_provider": "fake",
+            },
         )
     Settings(
         _env_file=None,
@@ -110,7 +113,7 @@ def test_forwarded_allow_ips_defaults_to_localhost_only():
 
 def test_wildcard_forwarded_ips_rejected_in_prod_but_not_dev():
     with pytest.raises(ValidationError):
-        _settings(app_env="prod", login_returns_tokens=False, forwarded_allow_ips="*")
+        _settings(app_env="prod", login_returns_tokens=False, file_store="azure", forwarded_allow_ips="*")
     _settings(app_env="dev", forwarded_allow_ips="*")
 
 
@@ -121,7 +124,10 @@ def test_malformed_forwarded_ips_rejected(bad):
 
 
 def test_list_and_cidr_forwarded_ips_accepted():
-    _settings(app_env="prod", login_returns_tokens=False, forwarded_allow_ips="10.0.0.0/8, 127.0.0.1")
+    _settings(
+        app_env="prod", login_returns_tokens=False, file_store="azure",
+        forwarded_allow_ips="10.0.0.0/8, 127.0.0.1",
+    )
 
 
 def test_cookie_defaults():
@@ -147,7 +153,7 @@ def test_llm_defaults():
 
 def test_fake_llm_rejected_in_prod_but_allowed_in_dev():
     with pytest.raises(ValidationError):
-        _settings(app_env="prod", login_returns_tokens=False, llm_provider="fake")
+        _settings(app_env="prod", login_returns_tokens=False, file_store="azure", llm_provider="fake")
     _settings(app_env="dev", llm_provider="fake")
 
 
@@ -178,6 +184,13 @@ def test_monthly_question_limit_default_and_bound():
 
 def test_login_tokens_in_body_allowed_in_dev_but_not_prod():
     assert _settings(app_env="dev").login_returns_tokens is True
-    _settings(app_env="prod", login_returns_tokens=False)
+    _settings(app_env="prod", login_returns_tokens=False, file_store="azure")
     with pytest.raises(ValidationError):
         _settings(app_env="prod", login_returns_tokens=True)
+
+
+def test_local_file_store_is_allowed_in_dev_but_not_prod():
+    assert _settings(app_env="dev").file_store == "local"
+    _settings(app_env="prod", login_returns_tokens=False, file_store="azure")
+    with pytest.raises(ValidationError):
+        _settings(app_env="prod", login_returns_tokens=False, file_store="local")
