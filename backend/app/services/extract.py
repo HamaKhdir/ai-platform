@@ -41,3 +41,29 @@ def extract_docx(data: bytes) -> str:
     ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     paras = ("".join(t.text or "" for t in p.iter(ns + "t")) for p in root.iter(ns + "p"))
     return "\n".join(x for x in paras if x.strip())
+
+
+MAX_PDF_PAGES = 200
+MIN_CHARS_PER_PAGE = 20
+
+
+def extract_pdf(data: bytes) -> str:
+    from pdfminer.high_level import extract_text
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
+    from pdfminer.pdfpage import PDFPage
+    from pdfminer.pdfparser import PDFSyntaxError
+
+    try:
+        pages = sum(1 for _ in PDFPage.get_pages(io.BytesIO(data), caching=False))
+        if pages == 0:
+            raise ExtractError("pdf has no pages")
+        if pages > MAX_PDF_PAGES:
+            raise ExtractError("pdf has too many pages")
+        text = extract_text(io.BytesIO(data))
+    except ExtractError:
+        raise
+    except (PDFSyntaxError, PDFPasswordIncorrect, ValueError, KeyError, TypeError):
+        raise ExtractError("pdf is unreadable or protected") from None
+    if len(text.strip()) < MIN_CHARS_PER_PAGE * pages:
+        raise ExtractError("pdf has no selectable text")
+    return text

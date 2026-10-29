@@ -14,3 +14,4 @@ tiktoken>=0.8,<1
 python-multipart==0.0.32
 defusedxml==0.7.1
 arq==0.28.0
+pdfminer.six==20260107
