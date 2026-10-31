@@ -1,6 +1,10 @@
 # Redis بۆ rate limiting، denylist و قفڵی purge (AOF، everysec)
 # docker compose -f docker-compose.yml -f docker-compose.backend.yml -f docker-compose.redis.yml <فەرمان>
 services:
+  backend:
+    depends_on:
+      redis:
+        condition: service_healthy
   redis:
     image: redis:7-alpine
     container_name: ai-platform-redis
