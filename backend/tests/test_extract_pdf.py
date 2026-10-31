@@ -25,3 +25,16 @@ def test_the_page_limit_is_enforced(monkeypatch):
     monkeypatch.setattr(extract, "MAX_PDF_PAGES", 0)
     with pytest.raises(ExtractError, match="too many pages"):
         extract_pdf(make_pdf(TEXT))
+
+
+def test_errors_carry_a_machine_readable_code(monkeypatch):
+    with pytest.raises(ExtractError) as scanned:
+        extract_pdf(make_pdf(""))
+    assert scanned.value.code == "scanned_pdf"
+    monkeypatch.setattr(extract, "MAX_PDF_PAGES", 0)
+    with pytest.raises(ExtractError) as many:
+        extract_pdf(make_pdf(TEXT))
+    assert many.value.code == "too_many_pages"
+    with pytest.raises(ExtractError) as bad:
+        extract_pdf(b"not a pdf")
+    assert bad.value.code == "unreadable"

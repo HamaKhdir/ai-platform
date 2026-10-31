@@ -9,6 +9,10 @@ DOCX_PART = "word/document.xml"
 class ExtractError(ValueError):
     """The file cannot be turned into text safely."""
 
+    def __init__(self, message: str, code: str = "unreadable"):
+        super().__init__(message)
+        self.code = code
+
 
 def _open_docx(data: bytes) -> zipfile.ZipFile:
     try:
@@ -58,12 +62,12 @@ def extract_pdf(data: bytes) -> str:
         if pages == 0:
             raise ExtractError("pdf has no pages")
         if pages > MAX_PDF_PAGES:
-            raise ExtractError("pdf has too many pages")
+            raise ExtractError("pdf has too many pages", "too_many_pages")
         text = extract_text(io.BytesIO(data))
     except ExtractError:
         raise
     except (PDFSyntaxError, PDFPasswordIncorrect, ValueError, KeyError, TypeError):
         raise ExtractError("pdf is unreadable or protected") from None
     if len(text.strip()) < MIN_CHARS_PER_PAGE * pages:
-        raise ExtractError("pdf has no selectable text")
+        raise ExtractError("pdf has no selectable text", "scanned_pdf")
     return text

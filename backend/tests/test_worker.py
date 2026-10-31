@@ -104,3 +104,25 @@ async def test_a_job_for_another_tenant_changes_nothing(db_session, ctx):
     await db_session.commit()
     await process_document(ctx, str(d.id), str(other.id))
     assert (await _doc(db_session, d.id)).status == "processing"
+
+
+async def test_a_text_pdf_becomes_ready(db_session, ctx):
+    from tests.pdf_factory import make_pdf
+
+    data = make_pdf("Office opens at nine in the morning every weekday")
+    t, d, key = await _queued(db_session, ctx["files"], data, source_type="pdf")
+    await process_document(ctx, str(d.id), str(t.id))
+    assert (await _doc(db_session, d.id)).status == "ready"
+    joined = " ".join(r[0] for r in (await db_session.execute(text("SELECT content FROM chunks"))).all())
+    assert "Office opens at nine" in joined and "%PDF" not in joined
+    assert not (await _exists(ctx["files"], key))
+
+
+async def test_a_scanned_pdf_fails_with_its_own_code(db_session, ctx):
+    from tests.pdf_factory import make_pdf
+
+    t, d, key = await _queued(db_session, ctx["files"], make_pdf(""), source_type="pdf")
+    await process_document(ctx, str(d.id), str(t.id))
+    row = await _doc(db_session, d.id)
+    assert (row.status, row.error) == ("failed", "scanned_pdf")
+    assert not (await _exists(ctx["files"], key))

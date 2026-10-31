@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
 from app.core.filestore import FileStoreError
 from app.models import Document
-from app.services.extract import ExtractError, extract_docx
+from app.services.extract import ExtractError, extract_docx, extract_pdf
 from app.services.ingest import embed_pieces, store_chunks
 
 logger = logging.getLogger(__name__)
@@ -26,8 +26,12 @@ def extract_text(name: str, data: bytes) -> str:
     try:
         if name.endswith(".docx"):
             return extract_docx(data)
+        if name.endswith(".pdf"):
+            return extract_pdf(data)
         return data.decode("utf-8")
-    except (ExtractError, UnicodeDecodeError):
+    except ExtractError as exc:
+        raise JobFailed(exc.code) from None
+    except UnicodeDecodeError:
         raise JobFailed("unreadable") from None
 
 
