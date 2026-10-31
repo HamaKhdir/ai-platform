@@ -1,11 +1,10 @@
 import logging
 import uuid
 
-from arq.connections import RedisSettings
 from sqlalchemy import text, update
 
-from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
+from app.core.factories import make_redis_settings
 from app.core.filestore import FileStoreError
 from app.models import Document
 from app.services.extract import ExtractError, extract_docx, extract_pdf
@@ -99,18 +98,10 @@ async def on_startup(ctx: dict) -> None:
     ctx["embedder"] = make_embedder()
 
 
-def _redis_settings() -> RedisSettings:
-    s = get_settings()
-    return RedisSettings(
-        host=s.redis_host, port=s.redis_port, database=s.redis_db,
-        password=s.redis_password.get_secret_value(),
-    )
-
-
 class WorkerSettings:
     functions = [process_document]
     on_startup = on_startup
-    redis_settings = _redis_settings()
+    redis_settings = make_redis_settings()
     max_jobs = 2
     job_timeout = 300
     max_tries = 2

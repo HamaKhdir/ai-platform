@@ -39,3 +39,13 @@ def make_llm() -> LLM:
         settings.llm_model,
         settings.llm_max_output_tokens,
     )
+
+
+def make_redis_settings():
+    from arq.connections import RedisSettings
+
+    s = get_settings()
+    return RedisSettings(
+        host=s.redis_host, port=s.redis_port, database=s.redis_db,
+        password=s.redis_password.get_secret_value(),
+    )

@@ -3,6 +3,7 @@ import contextlib
 import logging
 from contextlib import asynccontextmanager
 
+from arq import create_pool
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
@@ -18,7 +19,7 @@ from app.api.search import router as search_router
 from app.api.token_refresh import router as refresh_router
 from app.api.usage import router as usage_router
 from app.core.config import get_settings
-from app.core.factories import make_embedder, make_file_store, make_llm
+from app.core.factories import make_embedder, make_file_store, make_llm, make_redis_settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdMiddleware
 from app.core.purge import purge_loop
@@ -43,6 +44,7 @@ async def lifespan(app: FastAPI):
     app.state.embedder = make_embedder()
     app.state.llm = make_llm()
     app.state.files = make_file_store()
+    app.state.arq = await create_pool(make_redis_settings())
     purge_task = None
     if settings.purge_enabled:
         purge_task = asyncio.create_task(
@@ -54,6 +56,7 @@ async def lifespan(app: FastAPI):
         purge_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await purge_task
+    await app.state.arq.aclose()
     await app.state.redis.aclose()
     await engine.dispose()
     await admin_engine.dispose()
