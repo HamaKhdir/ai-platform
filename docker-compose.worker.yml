@@ -1,0 +1,18 @@
+# worker ی arq: هەمان image و ڕێکخستنی backend، بێ پۆرت.
+# docker compose -f docker-compose.yml -f docker-compose.backend.yml -f docker-compose.redis.yml -f docker-compose.worker.yml <فەرمان>
+services:
+  worker:
+    extends:
+      file: docker-compose.backend.yml
+      service: backend
+    container_name: ai-platform-worker
+    command: ["arq", "app.worker.WorkerSettings"]
+    ports: !reset []
+    healthcheck:
+      disable: true
+    networks: [app_net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
