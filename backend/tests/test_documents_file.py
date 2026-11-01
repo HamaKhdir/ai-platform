@@ -34,7 +34,7 @@ async def test_md_upload_prefers_the_form_title(app_client, db_session):
 async def test_unsupported_suffix_is_415(app_client, db_session):
     _, c = app_client
     t1, _, u = await seed(db_session)
-    r = await c.post("/documents/file", files=_files("a.pdf", b"%PDF"), headers=auth(u, t1))
+    r = await c.post("/documents/file", files=_files("a.exe", b"MZ"), headers=auth(u, t1))
     assert r.status_code == 415
 
 
