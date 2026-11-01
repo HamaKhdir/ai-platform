@@ -47,6 +47,8 @@ class DocumentItem(BaseModel):
     source_type: str | None
     char_count: int | None
     created_at: datetime
+    status: str
+    error: str | None
 
 
 @router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
@@ -157,6 +159,7 @@ async def list_documents(
     return [DocumentItem(
         id=d.id, title=d.title, source_type=d.source_type,
         char_count=d.char_count, created_at=d.created_at,
+        status=d.status, error=d.error,
     ) for d in rows]
 
 
