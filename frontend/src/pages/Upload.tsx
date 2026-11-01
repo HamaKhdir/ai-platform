@@ -5,8 +5,8 @@ import { ApiError, request } from '../api'
 function messageFor(e: unknown, file = false): string {
   if (e instanceof ApiError) {
     if (e.status === 403) return 'Admin access required'
-    if (file && e.status === 413) return 'File is too large (max 2 MB)'
-    if (file && e.status === 415) return 'Only .txt, .md and .docx files are supported'
+    if (file && e.status === 413) return 'File is too large (max 2 MB for text files, 25 MB for PDF)'
+    if (file && e.status === 415) return 'Only .txt, .md, .docx and .pdf files are supported'
     if (file && e.status === 422) return 'The file could not be read as text, or has no text'
     if (e.status === 422) return 'Document has no text'
     if (e.status === 429) return 'Too many uploads, try again later'
@@ -20,6 +20,7 @@ export default function Upload() {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  const [queued, setQueued] = useState(false)
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<'text' | 'file'>('text')
   const [fileTitle, setFileTitle] = useState('')
@@ -54,6 +55,7 @@ export default function Upload() {
       form.append('file', file)
       if (fileTitle.trim()) form.append('title', fileTitle.trim())
       await request('POST', '/documents/file', form)
+      setQueued(file.name.toLowerCase().endsWith('.pdf'))
       setDone(true)
       setFile(null)
       setFileTitle('')
@@ -93,12 +95,12 @@ export default function Upload() {
             <input
               key={fileKey}
               type="file"
-              accept=".txt,.md,.docx"
+              accept=".txt,.md,.docx,.pdf"
               className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-700"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </label>
-          <p className="text-xs text-slate-500">Supported: TXT, MD, DOCX (up to 2 MB)</p>
+          <p className="text-xs text-slate-500">Supported: TXT, MD, DOCX (up to 2 MB), PDF (up to 25 MB)</p>
           {!file && <p className="text-xs text-slate-500">Choose a file first.</p>}
           <label className="block text-sm font-medium text-slate-700">
             File title (optional)
@@ -112,7 +114,7 @@ export default function Upload() {
             {busy ? 'Uploading…' : 'Upload file'}
           </button>
           {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          {done && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">Document uploaded</p>}
+          {done && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{queued ? 'Uploaded. It is being processed and will show as Ready in Documents.' : 'Document uploaded'}</p>}
         </form>
       )}
       {mode === 'text' && <form onSubmit={onSubmit} className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">

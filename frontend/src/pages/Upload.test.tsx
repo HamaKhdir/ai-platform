@@ -108,7 +108,7 @@ describe('Upload', () => {
 
   it.each([
     [413, 'too large'],
-    [415, 'Only .txt, .md and .docx'],
+    [415, 'Only .txt, .md, .docx and .pdf'],
     [422, 'could not be read as text'],
   ])('maps file error %i to a safe message', async (status, text) => {
     setup(status, { detail: 'internal secret' })
@@ -118,6 +118,24 @@ describe('Upload', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(text)
     expect(alert).not.toHaveTextContent('secret')
+  })
+
+  it('says a PDF is being processed, but a text file is simply uploaded', async () => {
+    setup(202, { id: 'x' })
+    const u = await openFileTab()
+    await u.upload(screen.getByLabelText('File'), new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }))
+    await u.click(screen.getByRole('button', { name: 'Upload file' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('being processed')
+  })
+
+  it('does not say processing for a text file', async () => {
+    setup(201, { id: 'x' })
+    const u = await openFileTab()
+    await u.upload(screen.getByLabelText('File'), new File(['hi'], 'a.txt', { type: 'text/plain' }))
+    await u.click(screen.getByRole('button', { name: 'Upload file' }))
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Document uploaded')
+    expect(status).not.toHaveTextContent('processed')
   })
 
   it('shows a hint until a file is chosen and resets the input after upload', async () => {
@@ -136,7 +154,7 @@ describe('Upload', () => {
   it('only offers the supported file types in the file chooser', async () => {
     setup(201, {})
     await openFileTab()
-    expect(screen.getByLabelText('File')).toHaveAttribute('accept', '.txt,.md,.docx')
-    expect(screen.getByText('Supported: TXT, MD, DOCX (up to 2 MB)')).toBeInTheDocument()
+    expect(screen.getByLabelText('File')).toHaveAttribute('accept', '.txt,.md,.docx,.pdf')
+    expect(screen.getByText('Supported: TXT, MD, DOCX (up to 2 MB), PDF (up to 25 MB)')).toBeInTheDocument()
   })
 })
