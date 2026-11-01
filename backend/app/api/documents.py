@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 
@@ -16,6 +17,7 @@ from app.api.deps import (
 )
 from app.core.config import get_settings
 from app.core.embedding import EmbeddingError
+from app.core.filestore import FileStoreError
 from app.core.rate_limit import LimiterUnavailable, RateLimited
 from app.models import AuditLog, Document
 from app.services.extract import ExtractError, extract_docx
@@ -23,6 +25,7 @@ from app.services.ingest import ingest_document
 from app.services.pending import PendingError, create_pending_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+logger = logging.getLogger(__name__)
 MAX_CHARS = get_settings().max_document_chars
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_PDF_BYTES = 25 * 1024 * 1024
@@ -159,16 +162,23 @@ async def list_documents(
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_document(
+    request: Request,
     document_id: uuid.UUID,
     session: AsyncSession = Depends(require_admin),
     user_id: uuid.UUID = Depends(get_current_user_id),
     tenant_id: uuid.UUID = Depends(get_current_tenant_id),
 ) -> None:
     result = await session.execute(
-        delete(Document).where(Document.id == document_id).returning(Document.id, Document.title)
+        delete(Document).where(Document.id == document_id).returning(Document.id, Document.title, Document.storage_key)
     )
     row = result.first()
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     session.add(AuditLog(tenant_id=tenant_id, user_id=user_id, action="document.delete",
                          target_id=row.id, target_title=row.title))
+    files = getattr(request.app.state, "files", None)
+    if row.storage_key and files is not None:
+        try:
+            await files.delete(row.storage_key)
+        except FileStoreError:
+            logger.warning("could not delete a stored upload")

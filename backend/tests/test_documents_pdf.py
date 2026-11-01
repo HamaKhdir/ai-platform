@@ -71,3 +71,31 @@ async def test_a_pdf_between_the_two_limits_is_accepted_but_text_is_not(wired, d
     assert r.status_code == 202
     files = {"file": ("a.txt", b"a" * (3 * 1024 * 1024), "text/plain")}
     assert (await c.post("/documents/file", files=files, headers=auth(u, t1))).status_code == 413
+
+
+async def test_deleting_a_queued_pdf_removes_its_stored_file(wired, db_session):
+    app, c, tmp = wired
+    t1, _, u = await seed(db_session)
+    r = await c.post("/documents/file", files=_pdf(), headers=auth(u, t1))
+    assert [p for p in tmp.rglob("*") if p.is_file()]
+    d = await c.delete(f"/documents/{r.json()['id']}", headers=auth(u, t1))
+    assert d.status_code == 204
+    assert await _rows(db_session) == []
+    assert not [p for p in tmp.rglob("*") if p.is_file()]
+
+
+async def test_a_storage_failure_on_delete_does_not_block_the_deletion(wired, db_session):
+    from app.core.filestore import FileStoreError
+
+    app, c, tmp = wired
+    t1, _, u = await seed(db_session)
+    r = await c.post("/documents/file", files=_pdf(), headers=auth(u, t1))
+
+    class Broken:
+        async def delete(self, key):
+            raise FileStoreError("delete failed")
+
+    app.state.files = Broken()
+    d = await c.delete(f"/documents/{r.json()['id']}", headers=auth(u, t1))
+    assert d.status_code == 204
+    assert await _rows(db_session) == []
